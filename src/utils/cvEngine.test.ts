@@ -6,6 +6,8 @@ import {
   resolveSectionOrder,
   compareCvVersions,
   DEFAULT_PRO_ORDER,
+  reconstructReadingOrderFromItems,
+  parseExtractedCvText,
 } from './cvEngine';
 
 test('backward compatibility: sanitizes legacy v1/v2 CV data without losing fields', () => {
@@ -151,3 +153,228 @@ test('compareCvVersions accurately detects added, removed, modified, and unchang
   assert.ok(diff.totalModified >= 1); // jobTitle
   assert.ok(diff.totalUnchanged >= 3); // nom, prenom, summary, Jira
 });
+
+test('PDF Import Case 1 & 2: parses simple 1-page and multi-page CVs accurately', () => {
+  const samplePdfText = `
+CAMILLE MARTIN
+Chargée de projet digital & data
+Lyon, France  •  06 12 34 56 78  •  camille.martin@email.fr  •  linkedin.com/in/camille-martin  •  Permis B
+
+PROFIL PROFESSIONNEL
+Étudiante en Master 1 Management & Transformation Digitale, avec une première expérience en gestion de projet web et analyse de données.
+
+EXPÉRIENCES PROFESSIONNELLES
+Assistante cheffe de projet digital — 04/2024 – 08/2024
+Agence NovaWeb, Lyon
+• Coordonné le suivi de 6 projets clients sous Jira.
+• Mis en place un tableau de bord sous Excel et Power BI, réduisant les retards de 20 %.
+
+Chargée d'accueil et relation client — 09/2022 – 06/2023
+Bibliothèque Universitaire Lyon 3, Lyon
+• Accueilli et orienté plus de 120 étudiants par jour.
+
+FORMATION
+Master 1 Management & Transformation Digitale — 09/2023 – 06/2025
+IAE Lyon School of Management — Gestion de projet, Data & SI — Lyon
+Mention Bien (S1)
+
+COMPÉTENCES
+Compétences professionnelles : Gestion de projet, Méthode Agile / Scrum, Analyse de données
+Outils / logiciels : Excel (TCD, RechercheX), Power BI, Jira, Figma
+Qualités : Rigueur, Esprit d'équipe, Autonomie
+
+LANGUES
+Français — Langue maternelle
+Anglais — C1 (TOEIC 925/990)
+Espagnol — B1
+
+CERTIFICATIONS
+• Google Analytics Certification — Google Skillshop, 03/2024
+
+PROJETS
+Refonte UX & tableaux de bord pour une association étudiante
+Figma, Google Analytics, Excel
+Projet académique en équipe de 4 étudiants.
+• Audité le parcours d'inscription en ligne auprès de 45 étudiants.
+Résultats : +35 % d'inscriptions en ligne
+`;
+
+  const parsed = parseExtractedCvText(samplePdfText, { pageCount: 2 });
+  assert.equal(parsed.isScanned, false);
+  assert.equal(parsed.requiresOcr, false);
+  assert.equal(parsed.pageCount, 2);
+  assert.equal(parsed.cv.personal.prenom, 'CAMILLE');
+  assert.equal(parsed.cv.personal.nom, 'MARTIN');
+  assert.equal(parsed.cv.personal.jobTitle, 'Chargée de projet digital & data');
+  assert.equal(parsed.cv.personal.ville, 'Lyon, France');
+  assert.equal(parsed.cv.personal.telephone, '06 12 34 56 78');
+  assert.equal(parsed.cv.personal.email, 'camille.martin@email.fr');
+  assert.equal(parsed.cv.personal.linkedin, 'linkedin.com/in/camille-martin');
+  assert.equal(parsed.cv.personal.permis, 'Permis B');
+  assert.ok(parsed.cv.summary.includes('Master 1 Management'));
+  assert.equal(parsed.cv.experiences.length, 2);
+  assert.equal(parsed.cv.experiences[0].poste, 'Assistante cheffe de projet digital');
+  assert.equal(parsed.cv.experiences[0].entreprise, 'Agence NovaWeb');
+  assert.equal(parsed.cv.experiences[0].ville, 'Lyon');
+  assert.equal(parsed.cv.education.length, 1);
+  assert.equal(parsed.cv.education[0].diplome, 'Master 1 Management & Transformation Digitale');
+  assert.ok(parsed.cv.skills.soft.includes('Gestion de projet'));
+  assert.ok(parsed.cv.skills.tools.includes('Power BI'));
+  assert.ok(parsed.cv.skills.technical.includes('Rigueur'));
+  assert.equal(parsed.cv.languages.length, 3);
+  assert.equal(parsed.cv.languages[1].niveau, 'C1');
+  assert.equal(parsed.cv.certifications.length, 1);
+  assert.equal(parsed.cv.projects.length, 1);
+});
+
+test('PDF Import Case 3: reconstructs two-column PDF layout without interleaving left and right columns', () => {
+  const items = [
+    // Header (y <= 110)
+    { str: 'THOMAS BERNARD', x: 50, y: 40, w: 160, page: 1 },
+    { str: 'Lead Data Engineer', x: 50, y: 65, w: 140, page: 1 },
+    { str: 'thomas.bernard@email.fr | 06 98 76 54 32 | Paris, France', x: 50, y: 88, w: 320, page: 1 },
+    // Left column (x < 270, y > 110)
+    { str: 'COMPÉTENCES', x: 40, y: 150, w: 100, page: 1 },
+    { str: 'Python, SQL, Docker, AWS', x: 40, y: 175, w: 150, page: 1 },
+    { str: 'LANGUES', x: 40, y: 220, w: 80, page: 1 },
+    { str: 'Français : Langue maternelle', x: 40, y: 245, w: 150, page: 1 },
+    { str: 'Anglais : Courant (C1)', x: 40, y: 265, w: 140, page: 1 },
+    // Right column (x >= 280, y > 110) at same Y coordinates!
+    { str: 'EXPÉRIENCES PROFESSIONNELLES', x: 295, y: 150, w: 200, page: 1 },
+    { str: 'Data Engineer Senior — 01/2022 - Présent', x: 295, y: 175, w: 220, page: 1 },
+    { str: 'DataCorp, Paris', x: 295, y: 195, w: 120, page: 1 },
+    { str: '• Conçu 15 pipelines ETL temps réel.', x: 295, y: 220, w: 210, page: 1 },
+    { str: 'FORMATION', x: 295, y: 265, w: 100, page: 1 },
+    { str: 'Diplôme Ingénieur Informatique — 09/2016 - 06/2019', x: 295, y: 288, w: 230, page: 1 },
+  ];
+
+  const reconstructed = reconstructReadingOrderFromItems(items, 595.28);
+  assert.equal(reconstructed.detectedLayout, 'two-column');
+  const parsed = parseExtractedCvText(reconstructed.text, {
+    detectedLayout: reconstructed.detectedLayout,
+  });
+  assert.equal(parsed.cv.personal.email, 'thomas.bernard@email.fr');
+  assert.equal(parsed.cv.experiences.length, 1);
+  assert.equal(parsed.cv.experiences[0].poste, 'Data Engineer Senior');
+  assert.equal(parsed.cv.experiences[0].current, true);
+  assert.ok(parsed.cv.skills.tools.includes('Python'));
+  assert.equal(parsed.cv.languages.length, 2);
+});
+
+test('PDF Import Case 4: parses CVs containing tables', () => {
+  const tableCvText = `
+SOPHIE LAURENT
+Contrôleuse de Gestion
+sophie.laurent@finance.fr | 06 11 22 33 44 | Bordeaux, France
+
+EXPÉRIENCES PROFESSIONNELLES
+Poste | Entreprise | Dates | Missions
+Contrôleuse de gestion | Groupe Aquitaine | 09/2021 - 08/2024 | Pilotage budgétaire de 12 M€ et reporting mensuel SAP
+Auditrice junior | Cabinet AuditPlus | 09/2019 - 08/2021 | Audit légal de 25 PME régionales
+
+FORMATION
+Diplôme | Établissement | Dates | Mention
+Master CCA | IAE Bordeaux | 09/2017 - 06/2019 | Mention Bien
+`;
+
+  const parsed = parseExtractedCvText(tableCvText, { detectedLayout: 'table-heavy' });
+  assert.equal(parsed.cv.experiences.length, 2);
+  assert.equal(parsed.cv.experiences[0].poste, 'Contrôleuse de gestion');
+  assert.equal(parsed.cv.experiences[0].entreprise, 'Groupe Aquitaine');
+  assert.equal(parsed.cv.experiences[0].dateDebut, '09/2021');
+  assert.equal(parsed.cv.education.length, 1);
+  assert.equal(parsed.cv.education[0].diplome, 'Master CCA');
+  assert.equal(parsed.cv.education[0].etablissement, 'IAE Bordeaux');
+});
+
+test('PDF Import Case 5, 6 & 7: handles missing info without inventing data, detects scanned PDFs, and preserves custom sections', () => {
+  // Case 6: Scanned PDF (empty / whitespace only)
+  const scanned = parseExtractedCvText('   \n  ');
+  assert.equal(scanned.isScanned, true);
+  assert.equal(scanned.requiresOcr, true);
+  assert.ok(scanned.warnings.length > 0);
+
+  // Case 5 & 7: Missing phone/city/education + Custom section (PUBLICATIONS)
+  const partialCvText = `
+Claire Dupont
+claire.dupont@recherche.fr
+
+PROFIL
+Chercheuse en traitement automatique du langage naturel.
+
+PUBLICATIONS & CONFÉRENCES
+• Dupont C. (2024) — ATS Document Layout Analysis, ACL Conference.
+• Dupont C. (2023) — Robust Information Extraction, EMNLP.
+`;
+
+  const partial = parseExtractedCvText(partialCvText);
+  assert.equal(partial.isScanned, false);
+  assert.equal(partial.cv.personal.prenom, 'Claire');
+  assert.equal(partial.cv.personal.nom, 'Dupont');
+  assert.equal(partial.cv.personal.email, 'claire.dupont@recherche.fr');
+  // Must NOT invent missing phone or city
+  assert.equal(partial.cv.personal.telephone, '');
+  assert.equal(partial.cv.personal.ville, '');
+  assert.ok(partial.uncertainFields.some((u) => u.field === 'personal.telephone'));
+  assert.ok(partial.uncertainFields.some((u) => u.field === 'personal.ville'));
+  // Custom section preserved
+  assert.equal(partial.cv.customSections.length, 1);
+  assert.equal(partial.cv.customSections[0].title, 'PUBLICATIONS & CONFÉRENCES');
+  assert.ok(partial.cv.customSections[0].content.includes('ACL Conference'));
+});
+
+test('Binary PDF Parser: extracts positioned text with WinAnsi accents and detects encrypted/corrupted PDFs', async () => {
+  const { extractPdfTextNativeFromBytes } = await import('./cvEngine');
+
+  // 1. Corrupted / non-PDF bytes
+  const badRes = await extractPdfTextNativeFromBytes(new TextEncoder().encode('NOT A PDF FILE'));
+  assert.equal(badRes.error, 'corrupted');
+
+  // 2. Encrypted PDF bytes
+  const encPdf = `%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+9 0 obj << /Filter /Standard /V 2 /R 3 /Length 128 >> endobj
+trailer << /Size 10 /Root 1 0 R /Encrypt 9 0 R >>
+%%EOF`;
+  const encRes = await extractPdfTextNativeFromBytes(new TextEncoder().encode(encPdf));
+  assert.equal(encRes.error, 'encrypted');
+
+  // 3. Valid PDF 1.4 stream with WinAnsi octal escapes (\351 = é, \225 = •)
+  const stream = `BT /F2 17 Tf 45 780 Td (JEAN DUPONT) Tj ET
+BT /F1 11 Tf 45 760 Td (Ing\\351nieur Logiciel Full-Stack) Tj ET
+BT /F1 9 Tf 45 742 Td (Lyon, France  \\225  06 12 34 56 78  \\225  jean.dupont@email.fr) Tj ET
+BT /F2 10 Tf 45 710 Td (EXP\\311RIENCES PROFESSIONNELLES) Tj ET
+BT /F2 10 Tf 45 692 Td (D\\351veloppeur Full-Stack) Tj ET
+BT /F2 9 Tf 460 692 Td (01/2022 - Pr\\351sent) Tj ET
+BT /F3 9 Tf 45 678 Td (TechNova, Lyon) Tj ET
+BT /F1 9 Tf 45 662 Td (\\225  Con\\347u une architecture microservices sous Node.js et React.) Tj ET`;
+
+  const validPdf = `%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Contents 4 0 R >> endobj
+4 0 obj << /Length ${stream.length} >>
+stream
+${stream}
+endstream
+endobj
+trailer << /Size 5 /Root 1 0 R >>
+%%EOF`;
+
+  const okRes = await extractPdfTextNativeFromBytes(new TextEncoder().encode(validPdf));
+  assert.equal(okRes.error, undefined);
+  assert.equal(okRes.pageCount, 1);
+  assert.ok(okRes.items.length >= 6);
+
+  const ordered = reconstructReadingOrderFromItems(okRes.items);
+  const parsed = parseExtractedCvText(ordered.text, { pageCount: okRes.pageCount });
+  assert.equal(parsed.cv.personal.prenom, 'JEAN');
+  assert.equal(parsed.cv.personal.nom, 'DUPONT');
+  assert.equal(parsed.cv.personal.jobTitle, 'Ingénieur Logiciel Full-Stack');
+  assert.equal(parsed.cv.personal.email, 'jean.dupont@email.fr');
+  assert.equal(parsed.cv.experiences.length, 1);
+  assert.equal(parsed.cv.experiences[0].poste, 'Développeur Full-Stack');
+  assert.equal(parsed.cv.experiences[0].current, true);
+});
+
+

@@ -624,6 +624,57 @@ body.mobile .ats-panel .ats-sub{order:2;}
 body.mobile #ats-warn{order:3;margin-bottom:8px;}
 body.mobile #ats-good{order:4;}
 body.mobile .ats-checklist-wrap{order:5;}
+
+/* ===== PDF CV Import Modal & Review Screen ===== */
+.pdf-dropzone{border:2px dashed var(--field-border);border-radius:10px;background:var(--card-inner);padding:26px 18px;text-align:center;cursor:pointer;transition:border-color .15s,background-color .15s;display:flex;flex-direction:column;align-items:center;gap:8px;}
+.pdf-dropzone:hover,.pdf-dropzone.dragover{border-color:var(--accent);background:var(--accent-soft);}
+.pdf-dropzone-icon{width:42px;height:42px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;}
+.pdf-dropzone-title{font-size:.88rem;font-weight:700;color:var(--text-primary);}
+.pdf-dropzone-sub{font-size:.73rem;color:var(--text-muted);line-height:1.4;max-width:460px;}
+.pdf-file-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--card-inner);border:1px solid var(--panel-border);border-radius:8px;padding:10px 12px;}
+.pdf-file-info{display:flex;align-items:center;gap:10px;min-width:0;}
+.pdf-file-icon{width:34px;height:34px;border-radius:7px;background:var(--accent-soft);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}
+.pdf-file-name{font-size:.82rem;font-weight:700;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:340px;}
+.pdf-file-meta{font-size:.69rem;color:var(--text-muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:2px;font-variant-numeric:tabular-nums;}
+.pdf-progress-box{background:var(--card-inner);border:1px solid var(--panel-border);border-radius:8px;padding:12px;display:none;flex-direction:column;gap:8px;}
+.pdf-progress-box.show{display:flex;}
+.pdf-progress-head{display:flex;justify-content:space-between;align-items:center;font-size:.76rem;font-weight:700;}
+.pdf-progress-track{height:7px;background:var(--field-bg);border-radius:4px;overflow:hidden;border:1px solid var(--panel-border);}
+.pdf-progress-fill{height:100%;width:0%;background:var(--accent);transition:width .2s ease;}
+.pdf-alert-box{border-radius:8px;padding:12px;font-size:.76rem;line-height:1.45;display:none;flex-direction:column;gap:9px;border:1px solid var(--panel-border);}
+.pdf-alert-box.show{display:flex;}
+.pdf-alert-box.warn{background:var(--warning-soft);border-color:var(--warning);color:var(--text-primary);}
+.pdf-alert-box.error{background:var(--danger-soft);border-color:var(--danger);color:var(--text-primary);}
+.pdf-alert-head{display:flex;align-items:center;gap:7px;font-weight:700;font-size:.81rem;}
+.pdf-alert-box.warn .pdf-alert-head{color:var(--warning);}
+.pdf-alert-box.error .pdf-alert-head{color:var(--danger);}
+.pdf-conf-banner{background:var(--card-inner);border:1px solid var(--panel-border);border-radius:8px;padding:11px 12px;display:flex;flex-direction:column;gap:8px;}
+.pdf-conf-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}
+.pdf-conf-badges{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+.conf-tag{font-size:.64rem;font-weight:700;padding:2px 7px;border-radius:4px;display:inline-flex;align-items:center;gap:4px;text-transform:uppercase;letter-spacing:.03em;}
+.conf-tag.high{background:var(--success-soft);color:var(--success);border:1px solid var(--success);}
+.conf-tag.medium{background:var(--warning-soft);color:var(--warning);border:1px solid var(--warning);}
+.conf-tag.low{background:var(--danger-soft);color:var(--danger);border:1px solid var(--danger);}
+.pdf-uncertain-list{display:flex;flex-wrap:wrap;gap:6px;padding-top:4px;border-top:1px solid var(--panel-border);}
+.pdf-uncertain-chip{font-size:.69rem;background:var(--warning-soft);border:1px solid var(--warning);color:var(--text-primary);padding:3px 8px;border-radius:5px;display:inline-flex;align-items:center;gap:5px;}
+.pdf-dest-box{background:var(--card-inner);border:1px solid var(--panel-border);border-radius:8px;padding:11px 12px;display:flex;flex-direction:column;gap:8px;}
+.pdf-dest-options{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.pdf-dest-card{background:var(--field-bg);border:1px solid var(--field-border);border-radius:7px;padding:9px 11px;cursor:pointer;display:flex;flex-direction:column;gap:3px;text-align:left;color:var(--text-primary);transition:all .15s;}
+.pdf-dest-card:hover{border-color:var(--text-muted);}
+.pdf-dest-card.active{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent);}
+.pdf-dest-title{font-size:.77rem;font-weight:700;display:flex;align-items:center;gap:6px;}
+.pdf-dest-desc{font-size:.67rem;color:var(--text-muted);line-height:1.35;}
+.pdf-review-grid{display:flex;flex-direction:column;gap:10px;}
+.pdf-rev-sec{background:var(--card-inner);border:1px solid var(--panel-border);border-radius:8px;padding:11px 12px;display:flex;flex-direction:column;gap:9px;}
+.pdf-rev-sec-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:6px;border-bottom:1px solid var(--panel-border);}
+.pdf-rev-sec-title{font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;display:flex;align-items:center;gap:7px;}
+.field.low-conf input,.field.low-conf textarea,.field.low-conf select{border-color:var(--warning);background:rgba(245,158,11,.06);}
+.field-label-row{display:flex;justify-content:space-between;align-items:center;gap:6px;}
+.pdf-raw-drawer{background:var(--field-bg);border:1px solid var(--panel-border);border-radius:7px;padding:7px 10px;font-size:.72rem;}
+.pdf-raw-drawer summary{cursor:pointer;font-weight:700;color:var(--text-secondary);user-select:none;}
+.pdf-raw-text{margin-top:8px;max-height:160px;overflow-y:auto;white-space:pre-wrap;font-family:monospace;font-size:.7rem;color:var(--text-muted);background:var(--card-inner);padding:8px;border-radius:5px;border:1px solid var(--panel-border);}
+#pdf-import-footer{position:sticky;bottom:-20px;width:100%;background:var(--panel-bg);padding:12px 0 6px;border-top:1px solid var(--panel-border);z-index:5;margin-top:4px;box-shadow:0 -10px 18px -6px rgba(0,0,0,.28);}
+body.mobile .pdf-dest-options{grid-template-columns:1fr;}
 </style>
 </head>
 <body>
@@ -648,6 +699,10 @@ body.mobile .ats-checklist-wrap{order:5;}
       <span id="version-name">Mon CV</span>
       <svg class="svg-ico sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
     </button>
+    <button type="button" class="btn-small primary bar-sec" id="import-pdf-btn" onclick="openPdfImportModal()" title="Importer un CV existant depuis un fichier PDF">
+      <svg class="svg-ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 12v6"/><polyline points="9 15 12 12 15 15"/></svg>
+      <span>Importer un CV (PDF)</span>
+    </button>
     <button type="button" class="btn-small bar-sec" id="compare-btn" onclick="openCompareModal()" title="Comparer deux versions du CV">
       <svg class="svg-ico sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
       <span>Comparer</span>
@@ -660,13 +715,13 @@ body.mobile .ats-checklist-wrap{order:5;}
       <svg class="svg-ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       <span>Thème</span>
     </button>
-    <button type="button" class="btn-small bar-sec" onclick="exportJSON()">
+    <button type="button" class="btn-small bar-sec" onclick="exportJSON()" title="Exporter la sauvegarde JSON">
       <svg class="svg-ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       <span>Exporter</span>
     </button>
-    <button type="button" class="btn-small bar-sec" onclick="document.getElementById('import-file-input').click()">
+    <button type="button" class="btn-small bar-sec" onclick="document.getElementById('import-file-input').click()" title="Importer une sauvegarde JSON">
       <svg class="svg-ico sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-      <span>Importer</span>
+      <span>Importer JSON</span>
     </button>
     <input type="file" id="import-file-input" accept=".json,application/json" multiple style="display:none" onchange="importJSON(event)">
     <button type="button" class="btn-small danger bar-sec" onclick="resetCV()">Réinitialiser</button>
@@ -693,13 +748,79 @@ body.mobile .ats-checklist-wrap{order:5;}
     <div id="versions-list"></div>
     <div class="modal-actions">
       <button type="button" class="btn-small primary" onclick="newBlankVersion()">+ Nouveau CV vide</button>
+      <button type="button" class="btn-small" onclick="closeVersions();openPdfImportModal()">Importer un CV (PDF)</button>
       <button type="button" class="btn-small" onclick="duplicateVersion()">Dupliquer le CV actuel</button>
       <button type="button" class="btn-small" onclick="closeVersions();openCompareModal()">Comparer deux versions</button>
       <button type="button" class="btn-small" onclick="exportAllVersions()">Exporter toutes les versions</button>
-      <button type="button" class="btn-small" onclick="document.getElementById('import-file-input').click()">Importer</button>
+      <button type="button" class="btn-small" onclick="document.getElementById('import-file-input').click()">Importer JSON</button>
     </div>
   </div>
 </div>
+
+<!-- PDF CV Import & Review Modal -->
+<div class="modal-overlay" id="pdf-import-modal" onclick="if(event.target===this)closePdfImportModal()">
+  <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="pdf-import-modal-title">
+    <div class="modal-head">
+      <span id="pdf-import-modal-title">Importer un CV existant (PDF)</span>
+      <button type="button" class="btn-small" onclick="closePdfImportModal()">Fermer</button>
+    </div>
+    <div class="modal-hint">Importez un CV au format PDF pour pré-remplir l'éditeur. L'analyse s'effectue à 100 % localement dans votre navigateur : aucun document n'est envoyé sur un serveur externe, et votre CV actuel n'est jamais écrasé sans votre confirmation.</div>
+
+    <input type="file" id="pdf-import-input" accept=".pdf,application/pdf" style="display:none" onchange="onPdfFileInputChange(event)">
+
+    <!-- Upload Dropzone (shown when no file is active) -->
+    <div class="pdf-dropzone" id="pdf-dropzone" role="button" tabindex="0" aria-label="Sélectionner ou glisser-déposer un fichier PDF" onclick="document.getElementById('pdf-import-input').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('pdf-import-input').click();}">
+      <span class="pdf-dropzone-icon" aria-hidden="true">
+        <svg class="svg-ico lg" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 12v6"/><polyline points="9 15 12 12 15 15"/></svg>
+      </span>
+      <span class="pdf-dropzone-title">Cliquez pour sélectionner un PDF ou glissez-déposez votre CV ici</span>
+      <span class="pdf-dropzone-sub">Format pris en charge : PDF (.pdf) jusqu'à 15 Mo · Multi-pages, simple ou double colonne, tableaux · Détection des PDF scannés avec option OCR locale.</span>
+      <span class="btn-small primary" style="margin-top:4px;pointer-events:none;">Sélectionner un fichier PDF</span>
+    </div>
+
+    <!-- Active File Metadata Bar -->
+    <div class="pdf-file-bar" id="pdf-file-bar" style="display:none;">
+      <div class="pdf-file-info">
+        <span class="pdf-file-icon" aria-hidden="true">
+          <svg class="svg-ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </span>
+        <div style="min-width:0;">
+          <div class="pdf-file-name" id="pdf-file-name">CV.pdf</div>
+          <div class="pdf-file-meta" id="pdf-file-meta"></div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn-small" onclick="resetPdfImportState();document.getElementById('pdf-import-input').click()">Changer de fichier PDF</button>
+        <button type="button" class="btn-small danger" onclick="resetPdfImportState()">Retirer le fichier</button>
+      </div>
+    </div>
+
+    <!-- Loading / Progress Bar -->
+    <div class="pdf-progress-box" id="pdf-progress-box" role="status" aria-live="polite">
+      <div class="pdf-progress-head">
+        <span id="pdf-progress-label">Extraction et analyse du CV en cours…</span>
+        <span id="pdf-progress-pct" class="tabular-nums">0 %</span>
+      </div>
+      <div class="pdf-progress-track"><div class="pdf-progress-fill" id="pdf-progress-fill"></div></div>
+    </div>
+
+    <!-- Alert Box (Scanned PDF requiring OCR or Error State) -->
+    <div class="pdf-alert-box" id="pdf-alert-box" role="alert">
+      <div class="pdf-alert-head" id="pdf-alert-head"></div>
+      <div id="pdf-alert-msg"></div>
+      <div id="pdf-alert-actions" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+    </div>
+
+    <!-- Review & Verification Container -->
+    <div id="pdf-review-container" style="display:none;flex-direction:column;gap:12px;"></div>
+
+    <div class="modal-actions" id="pdf-import-footer">
+      <button type="button" class="btn-small" onclick="closePdfImportModal()">Annuler</button>
+      <button type="button" class="btn-small primary" id="pdf-confirm-import-btn" style="display:none;" onclick="confirmPdfImport()">Confirmer l'importation</button>
+    </div>
+  </div>
+</div>
+
 
 <!-- CV Version Comparison Modal -->
 <div class="modal-overlay" id="compare-modal" onclick="if(event.target===this)closeCompareModal()">
@@ -1682,7 +1803,53 @@ const I18N_EN = {
 "Plus d'options": "More options",
 "Sauvegarde JSON": "JSON backup",
 "Corriger": "Fix",
-"Navigation": "Navigation"
+"Navigation": "Navigation",
+"Importer un CV (PDF)": "Import CV (PDF)",
+"Importer un CV existant depuis un fichier PDF": "Import an existing CV from a PDF file",
+"Importer un CV existant (PDF)": "Import an existing CV (PDF)",
+"Importer JSON": "Import JSON",
+"Exporter la sauvegarde JSON": "Export JSON backup",
+"Importer une sauvegarde JSON": "Import JSON backup",
+"Importez un CV au format PDF pour pré-remplir l'éditeur. L'analyse s'effectue à 100 % localement dans votre navigateur : aucun document n'est envoyé sur un serveur externe, et votre CV actuel n'est jamais écrasé sans votre confirmation.": "Import a PDF CV to pre-fill the editor. Parsing runs 100% locally in your browser: no document is ever uploaded to an external server, and your current CV is never overwritten without confirmation.",
+"Sélectionner ou glisser-déposer un fichier PDF": "Select or drag and drop a PDF file",
+"Cliquez pour sélectionner un PDF ou glissez-déposez votre CV ici": "Click to select a PDF or drag and drop your CV here",
+"Format pris en charge : PDF (.pdf) jusqu'à 15 Mo · Multi-pages, simple ou double colonne, tableaux · Détection des PDF scannés avec option OCR locale.": "Supported format: PDF (.pdf) up to 15 MB · Multi-page, single or two-column, tables · Scanned PDF detection with local OCR option.",
+"Sélectionner un fichier PDF": "Select a PDF file",
+"Changer de fichier PDF": "Change PDF file",
+"Retirer le fichier": "Remove file",
+"Extraction et analyse du CV en cours…": "Extracting and analyzing CV…",
+"Confirmer l'importation": "Confirm import",
+"Veuillez sélectionner un fichier au format PDF (.pdf).": "Please select a PDF file (.pdf).",
+"Le fichier PDF dépasse la taille maximale autorisée (15 Mo).": "The PDF file exceeds the maximum allowed size (15 MB).",
+"Ce fichier PDF est protégé par mot de passe ou chiffré. Veuillez exporter une version non protégée de votre CV.": "This PDF file is password-protected or encrypted. Please export an unprotected version of your CV.",
+"Ce fichier PDF est endommagé, invalide ou dans un format non pris en charge.": "This PDF file is corrupted, invalid, or in an unsupported format.",
+"PDF scanné ou basé sur une image détecté (reconnaissance optique OCR requise)": "Scanned or image-based PDF detected (OCR required)",
+"Ce PDF ne contient aucun texte sélectionnable. Pour éviter d'importer un CV vide, vous pouvez lancer la reconnaissance optique de caractères (OCR) locale ou choisir un autre fichier PDF contenant du texte.": "This PDF contains no selectable text. To avoid importing an empty CV, you can run local Optical Character Recognition (OCR) or choose another PDF file with selectable text.",
+"Lancer la reconnaissance optique (OCR)": "Run Optical Character Recognition (OCR)",
+"Reconnaissance optique (OCR) en cours — Page {0} / {1}…": "Running OCR — Page {0} / {1}…",
+"Impossible d'exécuter l'OCR dans cet environnement ou aucun texte lisible n'a été trouvé sur l'image.": "Unable to run OCR in this environment or no readable text was found on the image.",
+"Confiance élevée": "High confidence",
+"À vérifier": "To verify",
+"Non détecté": "Not detected",
+"Mode d'importation": "Import mode",
+"Créer une nouvelle version du CV (recommandé)": "Create a new CV version (recommended)",
+"Conserve votre CV actuel intact et crée une nouvelle version dédiée dans votre navigateur.": "Keeps your current CV untouched and creates a dedicated new version in your browser.",
+"Remplacer le CV actuel": "Replace current CV",
+"Remplace le contenu du CV actif (une sauvegarde de secours automatique reste restaurable).": "Replaces the active CV content (an automatic backup copy remains restorable).",
+"Nom de la version importée": "Imported version name",
+"Résumé de l'extraction": "Extraction summary",
+"{0} page(s) analysée(s)": "{0} page(s) analyzed",
+"Mise en page : simple colonne": "Layout: single-column",
+"Mise en page : double colonne": "Layout: two-column",
+"Mise en page : tableaux détectés": "Layout: tables detected",
+"Champs signalés pour vérification ({0}) :": "Fields flagged for verification ({0}):",
+"Tous les champs principaux ont été identifiés avec une confiance élevée. Vérifiez et ajustez librement les données ci-dessous avant d'importer.": "All primary fields were identified with high confidence. Review and freely edit the data below before importing.",
+"Afficher le texte brut extrait du PDF": "Show raw text extracted from the PDF",
+"Déplacer vers Projets": "Move to Projects",
+"Déplacer vers Activités": "Move to Activities",
+"CV importé depuis « {0} » dans une nouvelle version.": "CV imported from “{0}” into a new version.",
+"Le CV actuel a été remplacé par les données importées (l'état précédent reste restaurable dans « Versions »).": "The current CV was replaced with the imported data (the previous state remains restorable in “Versions”).",
+"Voulez-vous vraiment remplacer le contenu de votre CV actuel par les données importées du PDF ? (Une copie de secours automatique sera conservée).": "Do you really want to replace your current CV content with the data imported from the PDF? (An automatic backup copy will be kept)."
 };
 function t(s){
   let r = (LANG==='en' && Object.prototype.hasOwnProperty.call(I18N_EN,s)) ? I18N_EN[s] : s;
@@ -3835,11 +4002,12 @@ function buildExportExtras(){
   const x = document.getElementById('m-export-extra');
   if(!x) return;
   x.innerHTML =
-    '<button type="button" class="btn-small" onclick="openVersions()">'+ICO.file+'<span>'+esc(t('Versions du CV'))+'</span></button>'
+    '<button type="button" class="btn-small primary" onclick="openPdfImportModal()">'+ICO.upload+'<span>'+esc(t('Importer un CV (PDF)'))+'</span></button>'
+    +'<button type="button" class="btn-small" onclick="openVersions()">'+ICO.file+'<span>'+esc(t('Versions du CV'))+'</span></button>'
     +'<button type="button" class="btn-small" onclick="openCompareModal()">'+ICO.compare+'<span>'+esc(t('Comparer deux versions'))+'</span></button>'
     +'<button type="button" class="btn-small" onclick="duplicateVersion()">'+ICO.copy+'<span>'+esc(t('Dupliquer le CV actuel'))+'</span></button>'
     +'<button type="button" class="btn-small" onclick="exportJSON()">'+ICO.download+'<span>'+esc(t('Exporter'))+' (.json)</span></button>'
-    +'<button type="button" class="btn-small" onclick="document.getElementById(\'import-file-input\').click()">'+ICO.upload+'<span>'+esc(t('Importer'))+' (.json)</span></button>';
+    +'<button type="button" class="btn-small" onclick="document.getElementById(\'import-file-input\').click()">'+ICO.upload+'<span>'+esc(t('Importer JSON'))+' (.json)</span></button>';
 }
 function mobileRefresh(){
   const on = window.matchMedia('(max-width:900px)').matches;
@@ -3965,13 +4133,14 @@ function zoomPreview(d){
 function openMore(){
   const b = document.getElementById('m-more-body');
   b.innerHTML = '<div class="m-export-extra">'
+    +'<button type="button" class="btn-small primary" onclick="closeMore();openPdfImportModal()">'+ICO.upload+'<span>'+esc(t('Importer un CV (PDF)'))+'</span></button>'
     +'<button type="button" class="btn-small" onclick="closeMore();toggleLang()">'+ICO.globe+'<span>'+(LANG==='en'?'Interface en français':'Interface in English')+'</span></button>'
     +'<button type="button" class="btn-small" onclick="closeMore();openVersions()">'+ICO.file+'<span>'+esc(t('Versions du CV'))+'</span></button>'
     +'<button type="button" class="btn-small" onclick="closeMore();openCompareModal()">'+ICO.compare+'<span>'+esc(t('Comparer deux versions'))+'</span></button>'
     +'<button type="button" class="btn-small" onclick="closeMore();duplicateVersion()">'+ICO.copy+'<span>'+esc(t('Dupliquer le CV actuel'))+'</span></button>'
     +'<button type="button" class="btn-small" onclick="closeMore();toggleTheme()">'+ICO.theme+'<span>'+esc(t('Thème'))+'</span></button>'
     +'<button type="button" class="btn-small" onclick="closeMore();exportJSON()">'+ICO.download+'<span>'+esc(t('Exporter'))+' ('+esc(t('Sauvegarde JSON'))+')</span></button>'
-    +'<button type="button" class="btn-small" onclick="closeMore();document.getElementById(\'import-file-input\').click()">'+ICO.upload+'<span>'+esc(t('Importer'))+' ('+esc(t('Sauvegarde JSON'))+')</span></button>'
+    +'<button type="button" class="btn-small" onclick="closeMore();document.getElementById(\'import-file-input\').click()">'+ICO.upload+'<span>'+esc(t('Importer JSON'))+' ('+esc(t('Sauvegarde JSON'))+')</span></button>'
     +'<button type="button" class="btn-small danger" onclick="closeMore();resetCV()">'+ICO.close+'<span>'+esc(t('Réinitialiser'))+'</span></button>'
     +'</div>';
   document.getElementById('m-more').classList.add('show');
@@ -6131,6 +6300,1658 @@ function loadSampleData(){
   cv.meta.autoFit = true;
   if(LANG==='en') loadSampleDataEn();
   else loadSampleDataFr();
+}
+
+/* =========================================================================
+   IMPORTATION DE CV EXISTANT DEPUIS UN FICHIER PDF (100 % LOCAL + OCR OPTIONNEL)
+   ========================================================================= */
+const PDF_MAX_BYTES = 15 * 1024 * 1024;
+const PDFJS_CDN_MAIN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+const PDFJS_CDN_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+
+let _pdfImportFile = null;
+let _pdfImportBytes = null;
+let _pdfJsDoc = null;
+let _pdfExtractionResult = null;
+let _pdfDraftCv = null;
+let _pdfImportMode = 'create'; // 'create' | 'replace'
+let _pdfNewVersionName = '';
+
+function formatFileSize(bytes){
+  if(!bytes || bytes<=0) return '0 Ko';
+  const kb = bytes / 1024;
+  if(kb < 1024) return Math.max(1, Math.round(kb)) + (LANG==='en' ? ' KB' : ' Ko');
+  return (kb / 1024).toFixed(2) + (LANG==='en' ? ' MB' : ' Mo');
+}
+
+function openPdfImportModal(){
+  saveLocal(true);
+  const modal = document.getElementById('pdf-import-modal');
+  if(!modal) return;
+  if(!_pdfDraftCv) resetPdfImportState();
+  modal.classList.add('show');
+}
+
+function closePdfImportModal(){
+  const modal = document.getElementById('pdf-import-modal');
+  if(modal) modal.classList.remove('show');
+}
+
+function resetPdfImportState(){
+  _pdfImportFile = null;
+  _pdfImportBytes = null;
+  _pdfJsDoc = null;
+  _pdfExtractionResult = null;
+  _pdfDraftCv = null;
+  _pdfImportMode = 'create';
+  _pdfNewVersionName = '';
+
+  const inp = document.getElementById('pdf-import-input');
+  if(inp) inp.value = '';
+  const dz = document.getElementById('pdf-dropzone');
+  if(dz) dz.style.display = 'flex';
+  const fb = document.getElementById('pdf-file-bar');
+  if(fb) fb.style.display = 'none';
+  const pb = document.getElementById('pdf-progress-box');
+  if(pb) pb.classList.remove('show');
+  const ab = document.getElementById('pdf-alert-box');
+  if(ab){ ab.className = 'pdf-alert-box'; ab.innerHTML = '<div class="pdf-alert-head" id="pdf-alert-head"></div><div id="pdf-alert-msg"></div><div id="pdf-alert-actions" style="display:flex;gap:8px;flex-wrap:wrap;"></div>'; }
+  const rc = document.getElementById('pdf-review-container');
+  if(rc){ rc.style.display = 'none'; rc.innerHTML = ''; }
+  const btn = document.getElementById('pdf-confirm-import-btn');
+  if(btn) btn.style.display = 'none';
+}
+
+function setPdfProgress(pct, label){
+  const box = document.getElementById('pdf-progress-box');
+  const lbl = document.getElementById('pdf-progress-label');
+  const pctEl = document.getElementById('pdf-progress-pct');
+  const fill = document.getElementById('pdf-progress-fill');
+  if(!box) return;
+  if(pct === null){
+    box.classList.remove('show');
+    return;
+  }
+  box.classList.add('show');
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  if(lbl && label) lbl.textContent = label;
+  if(pctEl) pctEl.textContent = clamped + ' %';
+  if(fill) fill.style.width = clamped + '%';
+}
+
+function showPdfAlert(type, title, message, actionsHtml){
+  const box = document.getElementById('pdf-alert-box');
+  if(!box) return;
+  box.className = 'pdf-alert-box show ' + (type==='error' ? 'error' : 'warn');
+  box.innerHTML =
+    '<div class="pdf-alert-head">'+ICO.warn+'<span>'+esc(title)+'</span></div>'
+    +'<div>'+esc(message)+'</div>'
+    +(actionsHtml ? '<div style="display:flex;gap:8px;flex-wrap:wrap;">'+actionsHtml+'</div>' : '');
+}
+
+function hidePdfAlert(){
+  const box = document.getElementById('pdf-alert-box');
+  if(box) box.className = 'pdf-alert-box';
+}
+
+function onPdfFileInputChange(ev){
+  const file = ev && ev.target && ev.target.files && ev.target.files[0];
+  if(ev && ev.target) ev.target.value = '';
+  if(file) handlePdfFileSelected(file);
+}
+
+(function initPdfDropzone(){
+  document.addEventListener('DOMContentLoaded', bindDz);
+  setTimeout(bindDz, 0);
+  function bindDz(){
+    const dz = document.getElementById('pdf-dropzone');
+    if(!dz || dz.dataset.bound==='1') return;
+    dz.dataset.bound = '1';
+    ['dragenter','dragover'].forEach(evName=>{
+      dz.addEventListener(evName, e=>{
+        e.preventDefault(); e.stopPropagation();
+        dz.classList.add('dragover');
+      });
+    });
+    ['dragleave','drop'].forEach(evName=>{
+      dz.addEventListener(evName, e=>{
+        e.preventDefault(); e.stopPropagation();
+        dz.classList.remove('dragover');
+      });
+    });
+    dz.addEventListener('drop', e=>{
+      const files = e.dataTransfer && e.dataTransfer.files;
+      if(files && files.length) handlePdfFileSelected(files[0]);
+    });
+  }
+})();
+
+async function handlePdfFileSelected(file){
+  resetPdfImportState();
+  const name = String(file.name || 'CV.pdf');
+  const isPdf = /\.pdf$/i.test(name) || file.type === 'application/pdf';
+
+  document.getElementById('pdf-dropzone').style.display = 'none';
+  document.getElementById('pdf-file-bar').style.display = 'flex';
+  document.getElementById('pdf-file-name').textContent = name;
+  document.getElementById('pdf-file-meta').innerHTML = '<span>'+esc(formatFileSize(file.size))+'</span>';
+
+  if(!isPdf){
+    showPdfAlert('error', t('Format non pris en charge'), t('Veuillez sélectionner un fichier au format PDF (.pdf).'));
+    return;
+  }
+  if(file.size > PDF_MAX_BYTES){
+    showPdfAlert('error', t('Fichier trop volumineux ({0}).', formatFileSize(file.size)), t('Le fichier PDF dépasse la taille maximale autorisée (15 Mo).'));
+    return;
+  }
+
+  _pdfImportFile = file;
+  setPdfProgress(10, t('Extraction et analyse du CV en cours…'));
+
+  let arrayBuf;
+  try{
+    arrayBuf = await file.arrayBuffer();
+  }catch(e){
+    setPdfProgress(null);
+    showPdfAlert('error', t('Impossible de lire le fichier.'), t('Ce fichier PDF est endommagé, invalide ou dans un format non pris en charge.'));
+    return;
+  }
+
+  _pdfImportBytes = new Uint8Array(arrayBuf);
+  await processPdfBytes(_pdfImportBytes, name);
+}
+
+let _pdfJsPromise = null;
+function ensurePdfJsLoaded(){
+  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if(_pdfJsPromise) return _pdfJsPromise;
+  _pdfJsPromise = new Promise(resolve=>{
+    const s = document.createElement('script');
+    s.src = PDFJS_CDN_MAIN;
+    s.async = true;
+    const timer = setTimeout(()=>resolve(null), 4500);
+    s.onload = ()=>{
+      clearTimeout(timer);
+      if(window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions){
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_CDN_WORKER;
+      }
+      resolve(window.pdfjsLib || null);
+    };
+    s.onerror = ()=>{ clearTimeout(timer); resolve(null); };
+    document.head.appendChild(s);
+  });
+  return _pdfJsPromise;
+}
+
+async function extractWithPdfJs(bytes){
+  const pdfjs = await ensurePdfJsLoaded();
+  if(!pdfjs) return null;
+  try{
+    const loadingTask = pdfjs.getDocument({ data: bytes.slice(0) });
+    const doc = await loadingTask.promise;
+    _pdfJsDoc = doc;
+    const numPages = doc.numPages || 1;
+    const items = [];
+    let maxPageW = 595.28;
+    for(let p=1; p<=numPages; p++){
+      setPdfProgress(15 + Math.round((p/numPages)*55), t('Extraction et analyse du CV en cours…') + ' ('+p+'/'+numPages+')');
+      const page = await doc.getPage(p);
+      const vp = page.getViewport({ scale: 1.0 });
+      if(vp && vp.width) maxPageW = Math.max(maxPageW, vp.width);
+      const pageH = (vp && vp.height) ? vp.height : 841.89;
+      const tc = await page.getTextContent();
+      (tc.items || []).forEach(it=>{
+        const str = String(it.str || '');
+        if(!str.trim()) return;
+        const tr = it.transform || [1,0,0,1,0,0];
+        const x = tr[4] || 0;
+        const yPdf = tr[5] || 0;
+        items.push({
+          str,
+          x,
+          y: Math.max(0, pageH - yPdf),
+          w: it.width || (str.length * 4.8),
+          h: it.height || 10,
+          page: p
+        });
+      });
+    }
+    return { pageCount: numPages, pageWidth: maxPageW, items };
+  }catch(err){
+    const msg = String((err && (err.name || err.message)) || '');
+    if(/PasswordException|password|encrypted/i.test(msg)){
+      return { error: 'encrypted' };
+    }
+    return null;
+  }
+}
+
+/* ---------- NATIVE PDF STREAM PARSER (OFFLINE & FALLBACK) ---------- */
+const WIN_ANSI_REV_MAP = {
+  128:'€',130:'‚',131:'ƒ',132:'„',133:'…',134:'†',135:'‡',136:'ˆ',137:'‰',138:'Š',139:'‹',140:'Œ',142:'Ž',
+  145:'‘',146:'’',147:'“',148:'”',149:'•',150:'–',151:'—',152:'˜',153:'™',154:'š',155:'›',156:'œ',158:'ž',159:'Ÿ'
+};
+
+function cleanPdfMojibake(str){
+  return String(str||'')
+    .replace(/â€”/g,'—').replace(/â€“/g,'–').replace(/â€™/g,'’').replace(/â€˜/g,'‘')
+    .replace(/â€œ/g,'“').replace(/â€\x9d/g,'”').replace(/â€¢/g,'•').replace(/â€¦/g,'…')
+    .replace(/Ã©/g,'é').replace(/Ã¨/g,'è').replace(/Ãª/g,'ê').replace(/Ã«/g,'ë')
+    .replace(/Ã /g,'à').replace(/Ã¢/g,'â').replace(/Ã´/g,'ô').replace(/Ã®/g,'î')
+    .replace(/Ã¯/g,'ï').replace(/Ã¹/g,'ù').replace(/Ã»/g,'û').replace(/Ã§/g,'ç')
+    .replace(/Ã‰/g,'É').replace(/Ãˆ/g,'È').replace(/Ã€/g,'À').replace(/Ã‡/g,'Ç');
+}
+
+function decodePdfWinAnsiLiteral(raw){
+  let out = '';
+  for(let i=0;i<raw.length;i++){
+    const ch = raw[i];
+    if(ch !== '\\'){
+      const code = raw.charCodeAt(i);
+      out += WIN_ANSI_REV_MAP[code] || ch;
+      continue;
+    }
+    i++;
+    if(i>=raw.length) break;
+    const next = raw[i];
+    if(next>='0' && next<='7'){
+      let oct = next;
+      if(i+1<raw.length && raw[i+1]>='0' && raw[i+1]<='7') oct += raw[++i];
+      if(i+1<raw.length && raw[i+1]>='0' && raw[i+1]<='7') oct += raw[++i];
+      const code = parseInt(oct, 8);
+      out += WIN_ANSI_REV_MAP[code] || String.fromCharCode(code);
+    } else if(next==='n') out += '\n';
+    else if(next==='r') out += '\r';
+    else if(next==='t') out += '\t';
+    else if(next==='\n' || next==='\r'){
+      if(next==='\r' && raw[i+1]==='\n') i++;
+    } else out += next;
+  }
+  return cleanPdfMojibake(out);
+}
+
+function decodePdfHexLiteral(hex){
+  const clean = hex.replace(/\s+/g,'');
+  if(clean.length>=4 && /^feff/i.test(clean)){
+    let out = '';
+    for(let i=4;i+3<clean.length;i+=4){
+      const code = parseInt(clean.slice(i,i+4), 16);
+      if(code>0) out += String.fromCharCode(code);
+    }
+    return out;
+  }
+  let out = '';
+  for(let i=0;i+1<clean.length;i+=2){
+    const code = parseInt(clean.slice(i,i+2), 16);
+    if(code>0) out += WIN_ANSI_REV_MAP[code] || String.fromCharCode(code);
+  }
+  return out;
+}
+
+function parsePdfContentStreamToItems(streamText, pageNum, pageHeight){
+  pageHeight = pageHeight || 841.89;
+  const items = [];
+  const btBlocks = streamText.match(/\bBT\b[\s\S]*?\bET\b/g) || [];
+  btBlocks.forEach(block=>{
+    let curX = 0, curYPdf = 0, leading = 14;
+    const tokenRegex = /(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+Tm|(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(Td|TD)|(-?\d+(?:\.\d+)?)\s+TL|(T\*)|\[([\s\S]*?)\]\s*TJ|\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\)\s*(Tj|')|<([0-9A-Fa-f\s]+)>\s*Tj/g;
+    let m;
+    while((m = tokenRegex.exec(block)) !== null){
+      if(m[5]!==undefined && m[6]!==undefined){
+        curX = parseFloat(m[5]); curYPdf = parseFloat(m[6]);
+      } else if(m[7]!==undefined && m[8]!==undefined){
+        const tx = parseFloat(m[7]), ty = parseFloat(m[8]);
+        curX += tx; curYPdf += ty;
+        if(m[9]==='TD' && ty!==0) leading = Math.abs(ty);
+      } else if(m[10]!==undefined){
+        leading = Math.abs(parseFloat(m[10]));
+      } else if(m[11]==='T*'){
+        curYPdf -= leading;
+      } else if(m[12]!==undefined){
+        const arrContent = m[12];
+        let joined = '';
+        const subRe = /\(((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*)\)|<([0-9A-Fa-f\s]+)>|(-?\d+(?:\.\d+)?)/g;
+        let sm;
+        while((sm = subRe.exec(arrContent)) !== null){
+          if(sm[1]!==undefined) joined += decodePdfWinAnsiLiteral(sm[1]);
+          else if(sm[2]!==undefined) joined += decodePdfHexLiteral(sm[2]);
+          else if(sm[3]!==undefined && parseFloat(sm[3]) < -180 && !joined.endsWith(' ')) joined += ' ';
+        }
+        if(joined.trim()){
+          items.push({ str:joined, x:curX, y:Math.max(0, pageHeight - curYPdf), w:joined.length*4.8, page:pageNum });
+        }
+      } else if(m[13]!==undefined){
+        if(m[13]==="'") curYPdf -= leading;
+        const litMatch = /^\(((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*)\)/.exec(m[0]);
+        if(litMatch){
+          const decoded = decodePdfWinAnsiLiteral(litMatch[1]);
+          if(decoded.trim()){
+            items.push({ str:decoded, x:curX, y:Math.max(0, pageHeight - curYPdf), w:decoded.length*4.8, page:pageNum });
+          }
+        }
+      } else if(m[14]!==undefined){
+        const decoded = decodePdfHexLiteral(m[14]);
+        if(decoded.trim()){
+          items.push({ str:decoded, x:curX, y:Math.max(0, pageHeight - curYPdf), w:decoded.length*4.8, page:pageNum });
+        }
+      }
+    }
+  });
+  return items;
+}
+
+async function tryInflateBytes(compressed){
+  if(typeof DecompressionStream === 'undefined') return null;
+  const formats = ['deflate', 'deflate-raw'];
+  for(let i=0;i<formats.length;i++){
+    try{
+      const ds = new DecompressionStream(formats[i]);
+      const writer = ds.writable.getWriter();
+      writer.write(compressed).catch(()=>{});
+      writer.close().catch(()=>{});
+      const reader = ds.readable.getReader();
+      const chunks = [];
+      let total = 0;
+      while(true){
+        const r = await reader.read();
+        if(r.done) break;
+        if(r.value){ chunks.push(r.value); total += r.value.length; }
+      }
+      const out = new Uint8Array(total);
+      let pos = 0;
+      chunks.forEach(c=>{ out.set(c, pos); pos += c.length; });
+      if(out.length > 0) return out;
+    }catch(_){}
+  }
+  return null;
+}
+
+async function extractPdfTextNativeFromBytes(bytes){
+  if(!bytes || bytes.length < 16) return { error:'corrupted', pageCount:0, items:[] };
+  const latin1 = new TextDecoder('latin1').decode(bytes);
+  if(latin1.indexOf('%PDF-') !== 0 && latin1.slice(0,1024).indexOf('%PDF-') < 0){
+    return { error:'corrupted', pageCount:0, items:[] };
+  }
+  if(/\/Encrypt\s+\d+\s+\d+\s+R/.test(latin1) || /\/Encrypt\s*<</.test(latin1)){
+    return { error:'encrypted', pageCount:0, items:[] };
+  }
+  const pageMatches = latin1.match(/\/Type\s*\/Page\b(?!s)/g);
+  const pageCount = pageMatches ? Math.max(1, pageMatches.length) : 1;
+  const items = [];
+  let streamPageIdx = 1;
+  const streamRegex = /<<([\s\S]*?)>>\s*stream\r?\n/g;
+  let sm;
+  while((sm = streamRegex.exec(latin1)) !== null){
+    const dict = sm[1];
+    const startOffset = sm.index + sm[0].length;
+    const endIdx = latin1.indexOf('endstream', startOffset);
+    if(endIdx < 0) break;
+    let sliceEnd = endIdx;
+    if(bytes[sliceEnd-1]===0x0a) sliceEnd--;
+    if(bytes[sliceEnd-1]===0x0d) sliceEnd--;
+    if(/\/Subtype\s*\/Image\b/.test(dict)) continue;
+    const rawSlice = bytes.subarray(startOffset, sliceEnd);
+    let decodedStr = '';
+    if(/\/FlateDecode\b/.test(dict)){
+      const inflated = await tryInflateBytes(rawSlice);
+      if(inflated) decodedStr = new TextDecoder('latin1').decode(inflated);
+    } else if(!/\/Filter\b/.test(dict)){
+      decodedStr = latin1.slice(startOffset, sliceEnd);
+    }
+    if(decodedStr && decodedStr.indexOf('BT')>=0 && decodedStr.indexOf('ET')>=0){
+      const pItems = parsePdfContentStreamToItems(decodedStr, Math.min(pageCount, streamPageIdx), 841.89);
+      if(pItems.length){
+        pItems.forEach(it=>items.push(it));
+        streamPageIdx++;
+      }
+    }
+  }
+  return { pageCount, pageWidth:595.28, items };
+}
+
+/* ---------- SPATIAL READING ORDER & INTELLIGENT CV PARSER ---------- */
+function reconstructReadingOrderFromItems(items, pageWidth){
+  pageWidth = pageWidth || 595.28;
+  const cleanItems = (items||[]).map(it=>({
+    str: String(it.str||'').replace(/\s+/g,' ').trim(),
+    x: +it.x || 0,
+    y: +it.y || 0,
+    w: +it.w || 20,
+    page: +it.page || 1
+  })).filter(it=>it.str.length>0);
+
+  if(!cleanItems.length) return { text:'', detectedLayout:'scanned' };
+
+  const byPage = new Map();
+  cleanItems.forEach(it=>{
+    if(!byPage.has(it.page)) byPage.set(it.page, []);
+    byPage.get(it.page).push(it);
+  });
+
+  let twoColPages = 0, tableRowsCount = 0;
+  const pageTexts = [];
+  Array.from(byPage.keys()).sort((a,b)=>a-b).forEach(p=>{
+    const pItems = byPage.get(p);
+    const bodyItems = pItems.filter(it=>it.y > 110);
+    const midX = pageWidth * 0.46;
+    const gutterMin = pageWidth * 0.36, gutterMax = pageWidth * 0.54;
+    let leftCount = 0, rightCount = 0, crossingGutter = 0;
+    bodyItems.forEach(it=>{
+      const endX = it.x + (it.w || it.str.length*4.5);
+      if(it.x < gutterMin && endX > gutterMax) crossingGutter++;
+      else if(it.x < midX) leftCount++;
+      else rightCount++;
+    });
+    const isTwoCol = bodyItems.length>=6 && leftCount>=3 && rightCount>=3 && crossingGutter<=Math.floor(bodyItems.length*0.15);
+    if(isTwoCol){
+      twoColPages++;
+      const hLines = groupPdfLines(pItems.filter(it=>it.y<=110));
+      const lLines = groupPdfLines(bodyItems.filter(it=>it.x<midX));
+      const rLines = groupPdfLines(bodyItems.filter(it=>it.x>=midX));
+      pageTexts.push(hLines.lines.concat(lLines.lines, rLines.lines).join('\n'));
+      tableRowsCount += hLines.tableRows + lLines.tableRows + rLines.tableRows;
+    } else {
+      const grouped = groupPdfLines(pItems);
+      pageTexts.push(grouped.lines.join('\n'));
+      tableRowsCount += grouped.tableRows;
+    }
+  });
+
+  const detectedLayout = twoColPages>0 ? 'two-column' : (tableRowsCount>=3 ? 'table-heavy' : 'single-column');
+  return { text: pageTexts.join('\n\n'), detectedLayout };
+}
+
+function groupPdfLines(items){
+  if(!items || !items.length) return { lines:[], tableRows:0 };
+  const sorted = items.slice().sort((a,b)=>Math.abs(a.y-b.y)<=4 ? a.x-b.x : a.y-b.y);
+  const rowGroups = [];
+  sorted.forEach(it=>{
+    const last = rowGroups[rowGroups.length-1];
+    if(last && Math.abs(last[0].y - it.y) <= 4.5) last.push(it);
+    else rowGroups.push([it]);
+  });
+  let tableRows = 0;
+  const lines = [];
+  rowGroups.forEach(group=>{
+    group.sort((a,b)=>a.x-b.x);
+    if(group.length >= 3){
+      let distinctCols = 1;
+      for(let i=1;i<group.length;i++){
+        const prev = group[i-1];
+        if(group[i].x - (prev.x + (prev.w||prev.str.length*4.5)) > 24) distinctCols++;
+      }
+      if(distinctCols >= 3){
+        tableRows++;
+        lines.push(group.map(g=>g.str).join(' | '));
+        return;
+      }
+    }
+    let lineStr = '';
+    for(let i=0;i<group.length;i++){
+      if(i===0) lineStr = group[0].str;
+      else {
+        const prev = group[i-1];
+        const gap = group[i].x - (prev.x + (prev.w||prev.str.length*4.5));
+        lineStr += (gap > 28 ? ' — ' : ' ') + group[i].str;
+      }
+    }
+    lines.push(lineStr.trim());
+  });
+  return { lines, tableRows };
+}
+
+const PDF_KNOWN_TOOLS = [
+  'Excel','Power BI','Tableau','Jira','Trello','Asana','Notion','Confluence',
+  'Figma','Sketch','Adobe XD','Photoshop','Illustrator','InDesign','Canva',
+  'Git','GitHub','GitLab','Docker','Kubernetes','AWS','Azure','GCP',
+  'Python','JavaScript','TypeScript','React','Angular','Vue','Node.js',
+  'Java','C#','C++','PHP','SQL','PostgreSQL','MySQL','MongoDB',
+  'SAP','Salesforce','HubSpot','Google Analytics','Word','PowerPoint',
+  'Outlook','Teams','Slack','Linux','AutoCAD','SolidWorks','MATLAB','SPSS','R'
+];
+const PDF_KNOWN_QUALITIES = [
+  'rigueur','rigoureux','rigoureuse','autonomie','autonome',"esprit d'équipe","travail d'équipe",'travail en équipe',
+  'communication','organisation',"sens de l'organisation",'adaptabilité','curiosité','créativité','leadership',
+  'proactivité','réactivité','écoute','empathie','ponctualité','persévérance','esprit critique',"esprit d'analyse",
+  'teamwork','team spirit','autonomy','attention to detail','adaptability','problem solving','critical thinking',
+  'time management','analytical thinking','creativity','proactivity','reliability'
+];
+
+function normPdfHeading(s){
+  return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/^[\d]+[\.\)\-\s]+/,'').replace(/[^a-z0-9\s&\/']/g,' ').replace(/\s+/g,' ').trim();
+}
+
+function classifyPdfHeading(line){
+  const trimmed = String(line||'').trim();
+  if(!trimmed || trimmed.length > 68) return {type:null, rawTitle:''};
+  if(/^[•\-\*–—]/.test(trimmed) || /@/.test(trimmed) || /\b(19|20)\d{2}\b/.test(trimmed)) return {type:null, rawTitle:''};
+  if(trimmed.indexOf('|')>=0 && trimmed.split('|').length>=3) return {type:null, rawTitle:''};
+  const clean = normPdfHeading(trimmed.replace(/:$/,''));
+  if(!clean || clean.length < 3) return {type:null, rawTitle:''};
+
+  const exactMap = {
+    'profil':'summary','profil professionnel':'summary','resume':'summary','resume professionnel':'summary',
+    'a propos':'summary','objectif':'summary','objectif professionnel':'summary','profile':'summary',
+    'professional profile':'summary','summary':'summary','professional summary':'summary','executive summary':'summary',
+    'about me':'summary','objective':'summary',
+    'experience':'experiences','experiences':'experiences','experience professionnelle':'experiences',
+    'experiences professionnelles':'experiences','parcours professionnel':'experiences','emplois et stages':'experiences',
+    'stages':'experiences','work experience':'experiences','professional experience':'experiences',
+    'employment history':'experiences','career history':'experiences','work history':'experiences',
+    'formation':'education','formations':'education','education':'education','education & formation':'education',
+    'education and training':'education','diplomes':'education','diplomes et formations':'education',
+    'etudes':'education','parcours academique':'education','academic background':'education','qualifications':'education',
+    'competences':'skills','competences cles':'skills','competences techniques':'skills',
+    'competences professionnelles':'skills','savoir faire':'skills','skills':'skills','technical skills':'skills',
+    'core competencies':'skills','key skills':'skills','expertise':'skills',
+    'outils':'tools','logiciels':'tools','outils & logiciels':'tools','outils et logiciels':'tools',
+    'outils informatiques':'tools','technologies':'tools','tools':'tools','tools & software':'tools','software':'tools',
+    'qualites':'qualities','savoir etre':'qualities','soft skills':'qualities','strengths':'qualities',
+    'langues':'languages','competences linguistiques':'languages','languages':'languages',
+    'certifications':'certifications','certification':'certifications','certificats':'certifications',
+    'certifications & formations':'certifications','licenses & certifications':'certifications','certifications and licenses':'certifications',
+    'projets':'projects','projets academiques':'projects','projets personnels':'projects','projets & realisations':'projects',
+    'projects':'projects','key projects':'projects','academic projects':'projects',
+    'activites':'activities','activites & engagement associatif':'activities','activites / engagement associatif':'activities',
+    'engagement associatif':'activities','benevolat':'activities','vie associative':'activities','activities':'activities',
+    'activities / volunteering':'activities','volunteering':'activities','volunteer experience':'activities','extracurricular activities':'activities',
+    "centres d'interet":'interests','centres d interet':'interests','interets':'interests','loisirs':'interests',
+    'hobbies':'interests','interests':'interests','hobbies & interests':'interests'
+  };
+  if(exactMap[clean]) return {type:exactMap[clean], rawTitle:trimmed.replace(/:$/,'').trim()};
+
+  const customPatterns = [
+    'publications','publications & conferences','conferences','distinctions','prix','prix & distinctions',
+    'recompenses','brevets','references','awards','honors','honours','honors & awards','patents',
+    'publications and conferences','research','recherche','enseignements','teaching','affiliations'
+  ];
+  if(customPatterns.indexOf(clean)>=0){
+    return {type:'custom', rawTitle:trimmed.replace(/^[\d]+[\.\)\-\s]+/,'').replace(/:$/,'').trim()};
+  }
+  const lettersOnly = trimmed.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g,'');
+  if(lettersOnly.length>=4 && trimmed.length<=42 && trimmed===trimmed.toUpperCase() && !/\d{3,}/.test(trimmed) && trimmed.indexOf('@')<0 && trimmed.split(/\s+/).length<=5){
+    return {type:'custom', rawTitle:trimmed.replace(/^[\d]+[\.\)\-\s]+/,'').replace(/:$/,'').trim()};
+  }
+  return {type:null, rawTitle:''};
+}
+
+const PDF_DATE_TOK = '(?:(?:0?[1-9]|1[0-2])\\/(?:19|20)\\d{2}|(?:janv(?:ier)?|f[eé]vr(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|ao[uû]t|sept(?:embre)?|oct(?:obre)?|nov(?:embre)?|d[eé]c(?:embre)?|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?\\s+(?:19|20)\\d{2}|(?:19|20)\\d{2})';
+const PDF_CUR_TOK = "(?:pr[eé]sent|aujourd'hui|actuel(?:lement)?|en cours|current|present|now|ongoing)";
+const PDF_DATE_RANGE_RE = new RegExp('('+PDF_DATE_TOK+')\\s*(?:[-–—]|\\b(?:au|[aà]|to|until)\\b)\\s*('+PDF_DATE_TOK+'|'+PDF_CUR_TOK+')','i');
+const PDF_SINGLE_DATE_RE = new RegExp('^('+PDF_DATE_TOK+')$','i');
+
+function extractPdfDateRange(line){
+  const m = PDF_DATE_RANGE_RE.exec(line);
+  if(!m) return null;
+  const d1 = m[1].trim(), d2 = m[2].trim();
+  const isCur = new RegExp('^'+PDF_CUR_TOK+'$','i').test(d2);
+  const rest = (line.slice(0, m.index) + ' ' + line.slice(m.index + m[0].length))
+    .replace(/\s*[|—–·•]\s*$/,'').replace(/^\s*[|—–·•]\s*/,'').trim();
+  return { dateDebut:d1, dateFin:isCur?'':d2, current:isCur, rest };
+}
+
+function mapPdfLanguageLevel(text){
+  const s = String(text||'').trim();
+  const low = s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  let niveau = 'B2';
+  if(/\b(langue maternelle|maternelle|natif|native|mother tongue)\b/.test(low)) niveau = 'Langue maternelle';
+  else if(/\bc2\b/.test(low) || /\b(bilingue|bilingual|mastery)\b/.test(low)) niveau = 'C2';
+  else if(/\bc1\b/.test(low) || /\b(courant|fluent|avance|advanced|professionnel complet|full professional)\b/.test(low)) niveau = 'C1';
+  else if(/\bb2\b/.test(low) || /\b(intermediaire avance|upper intermediate|operationnel|professionnel|working proficiency)\b/.test(low)) niveau = 'B2';
+  else if(/\bb1\b/.test(low) || /\b(intermediaire|intermediate|usuel)\b/.test(low)) niveau = 'B1';
+  else if(/\ba2\b/.test(low) || /\b(elementaire|elementary|pre-intermediate|scolaire)\b/.test(low)) niveau = 'A2';
+  else if(/\ba1\b/.test(low) || /\b(debutant|beginner|notions|basic)\b/.test(low)) niveau = 'A1';
+
+  const extraParts = [];
+  const examMatch = /\b(TOEIC|TOEFL|IELTS|Cambridge|CLES|DELE|Goethe)[^,;)]*/i.exec(s);
+  if(examMatch) extraParts.push(examMatch[0].trim());
+  const parenMatch = /\(([^)]+)\)/.exec(s);
+  if(parenMatch){
+    const inside = parenMatch[1].trim();
+    if(!/^(a1|a2|b1|b2|c1|c2|langue maternelle|native|fluent|courant|bilingue)$/i.test(inside) && extraParts.indexOf(inside)<0){
+      extraParts.push(inside);
+    }
+  }
+  return { niveau, extra: extraParts.join(' — ') };
+}
+
+function parseExtractedCvText(rawText, opts){
+  opts = opts || {};
+  const pageCount = opts.pageCount || 1;
+  const normalizedText = String(rawText||'').replace(/\r\n/g,'\n').replace(/\r/g,'\n').replace(/\u00A0/g,' ');
+  const nonSpaceChars = normalizedText.replace(/\s+/g,'').length;
+  const outCv = emptyCv(cv.meta.theme);
+
+  if(nonSpaceChars < 20){
+    return {
+      cv: outCv,
+      isScanned: true,
+      requiresOcr: true,
+      charCount: nonSpaceChars,
+      pageCount,
+      detectedLayout: 'scanned',
+      overallConfidence: 'low',
+      fieldConfidences: {},
+      uncertainFields: [],
+      rawText: normalizedText
+    };
+  }
+
+  const lowerAll = normalizedText.toLowerCase();
+  const enScore = (/\b(experience|education|skills|summary|projects|languages)\b/.test(lowerAll)?2:0)
+    + (/\b(managed|developed|coordinated|designed|university|degree)\b/i.test(lowerAll)?2:0);
+  const frScore = (/\b(exp[eé]riences?|formation|comp[eé]tences|profil|langues|projets)\b/i.test(lowerAll)?2:0)
+    + (/\b(stage|alternance|universit[eé]|dipl[oô]me|responsable|gestion)\b/i.test(lowerAll)?2:0);
+  outCv.meta.cvLang = enScore > frScore ? 'en' : 'fr';
+
+  const rawLines = normalizedText.split('\n').map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean);
+  const fieldConfidences = {};
+  const uncertainFields = [];
+
+  const blocks = [{type:'header', title:'Header', lines:[]}];
+  let seenFirstSection = false;
+  for(let i=0;i<rawLines.length;i++){
+    const line = rawLines[i];
+    const h = classifyPdfHeading(line);
+    if(h.type && (i>0 || h.type!=='custom')){
+      seenFirstSection = true;
+      blocks.push({type:h.type, title:h.rawTitle, lines:[]});
+    } else {
+      blocks[blocks.length-1].lines.push(line);
+    }
+  }
+
+  const headerLines = blocks[0].lines;
+  const headerJoined = headerLines.join('\n');
+  const searchPool = headerJoined + '\n' + normalizedText;
+
+  // Email
+  const emailMatch = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.exec(searchPool);
+  if(emailMatch){
+    outCv.personal.email = emailMatch[0].toLowerCase();
+    fieldConfidences['personal.email'] = 'high';
+  } else {
+    fieldConfidences['personal.email'] = 'low';
+    uncertainFields.push({field:'personal.email', label:t('Email'), confidence:'low'});
+  }
+
+  // Phone
+  const phoneRegex = /(?:(?:\+|00)\d{1,3}[\s.-]?)?(?:\(0\)|0)?[1-9](?:[\s.-]?\d{2}){4}|\+\d{1,3}[\s.-]?\d{2,4}[\s.-]?\d{3,4}[\s.-]?\d{3,4}|\(\d{3}\)\s*\d{3}[-\s]\d{4}/g;
+  let phoneFound = '', pm;
+  while((pm = phoneRegex.exec(searchPool)) !== null){
+    const cand = pm[0].trim();
+    if(!/^(19|20)\d{2}\s*[-–]\s*(19|20)\d{2}$/.test(cand) && cand.replace(/\D/g,'').length >= 9){
+      phoneFound = cand; break;
+    }
+  }
+  if(phoneFound){
+    outCv.personal.telephone = phoneFound;
+    fieldConfidences['personal.telephone'] = 'high';
+  } else {
+    fieldConfidences['personal.telephone'] = 'low';
+    uncertainFields.push({field:'personal.telephone', label:t('Téléphone'), confidence:'low'});
+  }
+
+  // LinkedIn, GitHub, Portfolio, Permis, Mobilité
+  const liMatch = /(?:https?:\/\/)?(?:www\.)?linkedin\.com\/(?:in|pub)\/[A-Za-z0-9_-]+\/?/i.exec(searchPool);
+  if(liMatch){
+    outCv.personal.linkedin = liMatch[0].replace(/^https?:\/\/(www\.)?/i,'');
+    outCv.optionalEnabled.linkedin = true;
+    fieldConfidences['personal.linkedin'] = 'high';
+  }
+  const ghMatch = /(?:https?:\/\/)?(?:www\.)?github\.com\/[A-Za-z0-9_-]+\/?/i.exec(searchPool);
+  if(ghMatch){
+    outCv.personal.github = ghMatch[0].replace(/^https?:\/\/(www\.)?/i,'');
+    outCv.optionalEnabled.github = true;
+    fieldConfidences['personal.github'] = 'high';
+  }
+  const urlRe = /(?:https?:\/\/)?(?:www\.)?([a-zA-Z0-9-]+\.(?:com|fr|io|dev|net|org|me|co\.uk))(?:\/[^\s,;|)]*)?/gi;
+  let um;
+  while((um = urlRe.exec(headerJoined)) !== null){
+    const rawUrl = um[0];
+    if(um.index > 0 && headerJoined[um.index-1]==='@') continue;
+    if(/linkedin\.com|github\.com|gmail\.com|outlook\.|yahoo\.|hotmail\.|email\./i.test(rawUrl)) continue;
+    outCv.personal.portfolio = rawUrl.replace(/^https?:\/\/(www\.)?/i,'');
+    outCv.optionalEnabled.portfolio = true;
+    fieldConfidences['personal.portfolio'] = 'medium';
+    break;
+  }
+  const permisMatch = /\b(Permis\s+[A-Z0-9]+(?:\s*\+\s*véhicule)?|Driving\s+licen[cs]e|Driver's\s+licen[cs]e)\b/i.exec(headerJoined);
+  if(permisMatch){ outCv.personal.permis = permisMatch[1].trim(); outCv.optionalEnabled.permis = true; }
+  const mobMatch = /\b(Mobilit[eé]\s+[^•|,\n]+|Willing to relocate[^•|,\n]*)\b/i.exec(headerJoined);
+  if(mobMatch){ outCv.personal.mobilite = mobMatch[1].trim(); outCv.optionalEnabled.mobilite = true; }
+
+  const remHeader = [];
+  headerLines.forEach(hLine=>{
+    const hasContact = (outCv.personal.email && hLine.toLowerCase().indexOf(outCv.personal.email)>=0)
+      || (outCv.personal.telephone && hLine.indexOf(outCv.personal.telephone)>=0)
+      || /linkedin\.com|github\.com/i.test(hLine);
+    if(hasContact){
+      hLine.split(/\s*[•·|]\s*|\s+—\s+/).forEach(seg=>{
+        const s = seg.trim();
+        if(!s || s.indexOf('@')>=0) return;
+        if(outCv.personal.telephone && s.indexOf(outCv.personal.telephone)>=0) return;
+        if(/linkedin\.com|github\.com|permis|licen[cs]e|mobilit[eé]|relocate/i.test(s)) return;
+        if(outCv.personal.portfolio && s.indexOf(outCv.personal.portfolio)>=0) return;
+        if(!outCv.personal.ville && s.length>=2 && s.length<=48 && /[A-Za-zÀ-ÖØ-öø-ÿ]/.test(s)){
+          outCv.personal.ville = s;
+          fieldConfidences['personal.ville'] = 'high';
+        }
+      });
+    } else {
+      remHeader.push(hLine);
+    }
+  });
+
+  if(remHeader.length > 0){
+    const firstLine = remHeader[0].replace(/^(curriculum\s+vitae|cv)\s*[:\-–—]?\s*/i,'').trim();
+    const tokens = firstLine.split(/\s+/).filter(Boolean);
+    if(tokens.length>=2 && tokens.length<=5 && !/\d/.test(firstLine) && firstLine.length<=55){
+      const isUp = w=>w.length>1 && w===w.toUpperCase() && w!==w.toLowerCase();
+      if(isUp(tokens[0]) && !isUp(tokens[tokens.length-1])){
+        outCv.personal.nom = tokens[0];
+        outCv.personal.prenom = tokens.slice(1).join(' ');
+      } else {
+        outCv.personal.prenom = tokens[0];
+        outCv.personal.nom = tokens.slice(1).join(' ');
+      }
+      fieldConfidences['personal.nom'] = 'high';
+      fieldConfidences['personal.prenom'] = 'high';
+    } else if(tokens.length===1 && !/\d/.test(firstLine)){
+      outCv.personal.prenom = tokens[0];
+      fieldConfidences['personal.prenom'] = 'medium';
+      fieldConfidences['personal.nom'] = 'low';
+      uncertainFields.push({field:'personal.nom', label:t('Nom'), confidence:'low'});
+    }
+    for(let idx=1; idx<remHeader.length; idx++){
+      const cand = remHeader[idx].trim();
+      if(!cand) continue;
+      if(!outCv.personal.ville && (/^\d{5}\s+[A-Za-zÀ-ÖØ-öø-ÿ -]+$/.test(cand) || /^[A-Za-zÀ-ÖØ-öø-ÿ -]+,\s*(France|UK|Belgique|Suisse|Canada|USA|Germany|Maroc|Tunisie)$/i.test(cand))){
+        outCv.personal.ville = cand;
+        fieldConfidences['personal.ville'] = 'high';
+        continue;
+      }
+      if(!outCv.personal.jobTitle && cand.length<=95){
+        outCv.personal.jobTitle = cand;
+        fieldConfidences['personal.jobTitle'] = 'high';
+      } else if(!seenFirstSection && cand.length>95 && !outCv.summary){
+        outCv.summary = cand;
+      }
+    }
+  }
+
+  if(!outCv.personal.prenom && !outCv.personal.nom){
+    fieldConfidences['personal.nom'] = 'low';
+    fieldConfidences['personal.prenom'] = 'low';
+    uncertainFields.push({field:'personal.nom', label:t('Nom')+' / '+t('Prénom'), confidence:'low'});
+  }
+  if(!outCv.personal.jobTitle){
+    fieldConfidences['personal.jobTitle'] = 'low';
+    uncertainFields.push({field:'personal.jobTitle', label:t('Intitulé du poste recherché'), confidence:'low'});
+  }
+  if(!outCv.personal.ville){
+    fieldConfidences['personal.ville'] = 'low';
+    uncertainFields.push({field:'personal.ville', label:t('Ville / Pays'), confidence:'low'});
+  }
+
+  const detectedOrder = [];
+  const pushOrd = k=>{ if(detectedOrder.indexOf(k)<0) detectedOrder.push(k); };
+
+  for(let bIdx=1; bIdx<blocks.length; bIdx++){
+    const blk = blocks[bIdx];
+    const lines = blk.lines;
+    if(!lines.length) continue;
+    if(blk.type==='summary'){
+      outCv.summary = (outCv.summary ? outCv.summary+'\n' : '') + lines.join(' ');
+      fieldConfidences['summary'] = 'high';
+    } else if(blk.type==='experiences'){
+      pushOrd('experiences');
+      const exps = parsePdfExperiences(lines);
+      exps.forEach(e=>outCv.experiences.push(e));
+      fieldConfidences['experiences'] = exps.some(e=>e.poste && e.dateDebut) ? 'high' : 'medium';
+    } else if(blk.type==='education'){
+      pushOrd('education');
+      const edus = parsePdfEducation(lines);
+      edus.forEach(e=>outCv.education.push(e));
+      fieldConfidences['education'] = edus.some(e=>e.diplome) ? 'high' : 'medium';
+    } else if(blk.type==='skills' || blk.type==='tools' || blk.type==='qualities'){
+      pushOrd('skills');
+      parsePdfSkills(lines, blk.type, outCv.skills);
+      fieldConfidences['skills'] = 'high';
+    } else if(blk.type==='languages'){
+      pushOrd('languages');
+      const langs = parsePdfLanguages(lines);
+      langs.forEach(l=>outCv.languages.push(l));
+      fieldConfidences['languages'] = langs.length ? 'high' : 'low';
+    } else if(blk.type==='certifications'){
+      pushOrd('certifications');
+      parsePdfCertifications(lines).forEach(c=>outCv.certifications.push(c));
+      fieldConfidences['certifications'] = 'high';
+    } else if(blk.type==='projects'){
+      pushOrd('projects');
+      parsePdfProjects(lines).forEach(p=>outCv.projects.push(p));
+      fieldConfidences['projects'] = 'high';
+    } else if(blk.type==='activities'){
+      pushOrd('activities');
+      parsePdfActivities(lines).forEach(a=>outCv.activities.push(a));
+      fieldConfidences['activities'] = 'high';
+    } else if(blk.type==='interests'){
+      pushOrd('interests');
+      lines.forEach(ln=>{
+        ln.replace(/^[•\-\*–—]\s*/,'').split(/\s*[•·,|;]\s*/).map(s=>s.trim()).filter(Boolean).forEach(p=>{
+          if(outCv.interests.indexOf(p)<0) outCv.interests.push(p);
+        });
+      });
+      fieldConfidences['interests'] = 'high';
+    } else if(blk.type==='custom'){
+      const csId = 'cs_imp_' + (outCv.customSections.length + 1);
+      const isList = lines.filter(l=>/^[•\-\*–—]/.test(l)).length >= Math.ceil(lines.length*0.5);
+      const content = lines.map(l=>l.replace(/^[•\*]\s*/,'').trim()).filter(Boolean).join('\n');
+      outCv.customSections.push({
+        id: csId, title: blk.title, titleEn: blk.title,
+        type: isList ? 'list' : 'paragraph', content, items: [], enabled: true
+      });
+      pushOrd('custom:'+csId);
+      fieldConfidences['custom:'+csId] = 'medium';
+      uncertainFields.push({field:'custom:'+csId, label:blk.title, confidence:'medium'});
+    }
+  }
+
+  if(blocks.length===1 && remHeader.length>2){
+    outCv.summary = remHeader.slice(2).join('\n');
+    fieldConfidences['summary'] = 'low';
+    uncertainFields.push({field:'summary', label:t('2. Profil professionnel'), confidence:'low'});
+  }
+  if(!outCv.experiences.length){
+    uncertainFields.push({field:'experiences', label:t('3. Expériences professionnelles'), confidence:'low'});
+  }
+  if(!outCv.education.length){
+    uncertainFields.push({field:'education', label:t('4. Formation'), confidence:'low'});
+  }
+
+  outCv.sectionOrder = resolveSectionOrder(outCv.meta.mode, detectedOrder.length ? detectedOrder : outCv.sectionOrder, outCv.customSections);
+  const lowCount = uncertainFields.filter(u=>u.confidence==='low').length;
+  const overallConfidence = lowCount===0 ? 'high' : (lowCount<=2 ? 'medium' : 'low');
+
+  return {
+    cv: outCv,
+    isScanned: false,
+    requiresOcr: false,
+    charCount: nonSpaceChars,
+    pageCount,
+    detectedLayout: opts.detectedLayout || 'single-column',
+    overallConfidence,
+    fieldConfidences,
+    uncertainFields,
+    rawText: normalizedText
+  };
+}
+
+function splitPdfTitleOrgCity(raw){
+  let title = String(raw||'').trim(), org = '', ville = '';
+  if(/ — | - | \| /.test(title)){
+    const parts = title.split(/\s+(?:—|-|\|)\s+/);
+    title = parts[0].trim();
+    const restOrg = parts.slice(1).join(' — ').trim();
+    if(restOrg.indexOf(',')>=0){
+      const cp = restOrg.split(',');
+      org = cp[0].trim();
+      ville = cp.slice(1).join(',').trim();
+    } else {
+      org = restOrg;
+    }
+  }
+  return { title, org, ville };
+}
+
+function parsePdfExperiences(lines){
+  const results = [];
+  let cur = null;
+  for(let idx=0; idx<lines.length; idx++){
+    const line = lines[idx];
+    if(line.indexOf('|')>=0 && line.split('|').length>=3){
+      const cells = line.split('|').map(c=>c.trim()).filter(Boolean);
+      if(/^(poste|role|position|title|entreprise|company|dates?)$/i.test(cells[0])) continue;
+      let poste='', entreprise='', dateDebut='', dateFin='', isCur=false;
+      const desc = [];
+      cells.forEach(cell=>{
+        const dr = extractPdfDateRange(cell);
+        if(dr){ dateDebut=dr.dateDebut; dateFin=dr.dateFin; isCur=dr.current; if(dr.rest && !poste) poste=dr.rest; }
+        else if(!poste) poste = cell;
+        else if(!entreprise) entreprise = cell;
+        else desc.push(cell);
+      });
+      if(poste || entreprise){
+        cur = {poste, entreprise, ville:'', dateDebut, dateFin, current:isCur, description:desc.join('\n')};
+        results.push(cur);
+        continue;
+      }
+    }
+    const isBullet = /^[•\-\*–—]\s+/.test(line);
+    const dr = !isBullet ? extractPdfDateRange(line) : null;
+    if(dr){
+      if(!dr.rest && cur && !cur.dateDebut){
+        cur.dateDebut = dr.dateDebut;
+        cur.dateFin = dr.dateFin;
+        cur.current = dr.current;
+        continue;
+      }
+      const sp = splitPdfTitleOrgCity(dr.rest);
+      cur = {poste:sp.title, entreprise:sp.org, ville:sp.ville, dateDebut:dr.dateDebut, dateFin:dr.dateFin, current:dr.current, description:''};
+      results.push(cur);
+      continue;
+    }
+    const nextLine = idx+1 < lines.length ? lines[idx+1] : '';
+    const nextDr = (nextLine && !/^[•\-\*–—]\s+/.test(nextLine)) ? extractPdfDateRange(nextLine) : null;
+    const isNextStandaloneDate = !!(nextDr && !nextDr.rest);
+    if(!cur || (!isBullet && (isNextStandaloneDate || ((cur.entreprise || cur.description) && / — | \| /.test(line))))){
+      const sp = splitPdfTitleOrgCity(line.replace(/^[•\-\*–—]\s*/,''));
+      cur = {poste:sp.title, entreprise:sp.org, ville:sp.ville, dateDebut:'', dateFin:'', current:false, description:''};
+      results.push(cur);
+      continue;
+    }
+    if(!isBullet && !cur.entreprise && !cur.description && line.length<=85 && !/\.$/.test(line)){
+      if(line.indexOf(',')>=0){
+        const p = line.split(','); cur.entreprise = p[0].trim(); cur.ville = p.slice(1).join(',').trim();
+      } else if(/ — | - /.test(line)){
+        const p = line.split(/\s+(?:—|-)\s+/); cur.entreprise = p[0].trim(); cur.ville = p.slice(1).join(', ').trim();
+      } else cur.entreprise = line;
+      continue;
+    }
+    const cleanB = line.replace(/^[•\-\*–—]\s*/,'').trim();
+    cur.description = cur.description ? cur.description+'\n'+cleanB : cleanB;
+  }
+  return results;
+}
+
+function parsePdfEducation(lines){
+  const results = [];
+  let cur = null;
+  for(let idx=0; idx<lines.length; idx++){
+    const line = lines[idx];
+    if(line.indexOf('|')>=0 && line.split('|').length>=3){
+      const cells = line.split('|').map(c=>c.trim()).filter(Boolean);
+      if(/^(dipl[oô]me|degree|formation|[eé]tablissement|institution|dates?)$/i.test(cells[0])) continue;
+      let diplome='', etablissement='', dateDebut='', dateFin='', mention='';
+      cells.forEach(cell=>{
+        const dr = extractPdfDateRange(cell);
+        if(dr){ dateDebut=dr.dateDebut; dateFin=dr.dateFin; }
+        else if(PDF_SINGLE_DATE_RE.test(cell)) dateFin = cell;
+        else if(!diplome) diplome = cell;
+        else if(!etablissement) etablissement = cell;
+        else mention = mention ? mention+' · '+cell : cell;
+      });
+      if(diplome || etablissement){
+        cur = {diplome, etablissement, ville:'', dateDebut, dateFin, specialisation:'', mention, description:''};
+        results.push(cur);
+        continue;
+      }
+    }
+    const isBullet = /^[•\-\*–—]\s+/.test(line);
+    const dr = !isBullet ? extractPdfDateRange(line) : null;
+    if(dr){
+      if(!dr.rest && cur && !cur.dateDebut){
+        cur.dateDebut = dr.dateDebut;
+        cur.dateFin = dr.dateFin;
+        continue;
+      }
+      const sp = splitPdfTitleOrgCity(dr.rest);
+      cur = {diplome:sp.title, etablissement:sp.org, ville:sp.ville, dateDebut:dr.dateDebut, dateFin:dr.dateFin, specialisation:'', mention:'', description:''};
+      results.push(cur);
+      continue;
+    }
+    const nextLine = idx+1 < lines.length ? lines[idx+1] : '';
+    const nextDr = (nextLine && !/^[•\-\*–—]\s+/.test(nextLine)) ? extractPdfDateRange(nextLine) : null;
+    const isNextStandaloneDate = !!(nextDr && !nextDr.rest);
+    if(!cur || (!isBullet && (isNextStandaloneDate || ((cur.etablissement || cur.description) && / — | \| /.test(line))))){
+      const sp = splitPdfTitleOrgCity(line.replace(/^[•\-\*–—]\s*/,''));
+      cur = {diplome:sp.title, etablissement:sp.org, ville:sp.ville, dateDebut:'', dateFin:'', specialisation:'', mention:'', description:''};
+      results.push(cur);
+      continue;
+    }
+    if(!cur.etablissement && !cur.description && line.length<=110){
+      const parts = line.split(/\s+—\s+|\s*,\s*/);
+      cur.etablissement = parts[0].trim();
+      if(parts.length===2) cur.ville = parts[1].trim();
+      else if(parts.length>=3){ cur.specialisation = parts[1].trim(); cur.ville = parts.slice(2).join(', ').trim(); }
+      continue;
+    }
+    if(!cur.mention && /\b(mention\s+\w+|honours|honors|merit|distinction|2:1|1st)\b/i.test(line) && line.length<=45){
+      cur.mention = line.trim();
+      continue;
+    }
+    const cleanD = line.replace(/^[•\-\*–—]\s*/,'').trim();
+    cur.description = cur.description ? cur.description+'\n'+cleanD : cleanD;
+  }
+  return results;
+}
+
+function parsePdfSkills(lines, defaultKind, target){
+  const addUniq = (arr, it)=>{
+    const c = String(it||'').replace(/^[•\-\*–—]\s*/,'').trim();
+    if(!c || c.length>85) return;
+    if(!arr.some(x=>x.toLowerCase()===c.toLowerCase())) arr.push(c);
+  };
+  lines.forEach(line=>{
+    let bucket = defaultKind==='tools' ? 'tools' : (defaultKind==='qualities' ? 'technical' : 'auto');
+    let content = line;
+    const lm = /^([^:]{2,42})\s*:\s*(.+)$/.exec(line);
+    if(lm){
+      const lbl = normPdfHeading(lm[1]);
+      content = lm[2];
+      if(/outil|logiciel|tool|software|technolog|stack/.test(lbl)) bucket = 'tools';
+      else if(/qualit|savoir etre|soft skill|strength|personnalit/.test(lbl)) bucket = 'technical';
+      else if(/competence|skill|metier|pro|savoir faire|expertise/.test(lbl)) bucket = 'soft';
+    }
+    const tokens = [];
+    let cur = '', depth = 0;
+    for(let i=0;i<content.length;i++){
+      const ch = content[i];
+      if(ch==='(') depth++;
+      else if(ch===')' && depth>0) depth--;
+      if(depth===0 && (ch===',' || ch===';' || ch==='•' || ch==='·' || ch==='|')){
+        if(cur.trim()) tokens.push(cur.trim());
+        cur = '';
+      } else cur += ch;
+    }
+    if(cur.trim()) tokens.push(cur.trim());
+    tokens.forEach(tok=>{
+      const cTok = tok.replace(/^[•\-\*–—]\s*/,'').trim();
+      if(!cTok) return;
+      if(bucket==='tools') addUniq(target.tools, cTok);
+      else if(bucket==='technical') addUniq(target.technical, cTok);
+      else if(bucket==='soft') addUniq(target.soft, cTok);
+      else {
+        const low = cTok.toLowerCase();
+        const isTool = PDF_KNOWN_TOOLS.some(t0=>low===t0.toLowerCase() || low.indexOf(t0.toLowerCase()+' (')===0);
+        const isQual = PDF_KNOWN_QUALITIES.some(q0=>low===q0);
+        if(isTool) addUniq(target.tools, cTok);
+        else if(isQual) addUniq(target.technical, cTok);
+        else addUniq(target.soft, cTok);
+      }
+    });
+  });
+}
+
+function parsePdfLanguages(lines){
+  const results = [];
+  const expanded = [];
+  lines.forEach(line=>{
+    if(/[|•·]/.test(line)){
+      const parts = line.split(/\s*[|•·]\s*/).map(s=>s.trim()).filter(Boolean);
+      if(parts.length>=2 && parts.every(p=>/[:()—–-]/.test(p))){
+        parts.forEach(p=>expanded.push(p));
+        return;
+      }
+    }
+    expanded.push(line);
+  });
+  expanded.forEach(line=>{
+    const clean = line.replace(/^[•\-\*–—]\s*/,'').trim();
+    if(!clean) return;
+    if(results.length>0 && /^(TOEIC|TOEFL|IELTS|Cambridge|Score)/i.test(clean) && clean.indexOf(':')<0){
+      const prev = results[results.length-1];
+      prev.description = prev.description ? prev.description+' — '+clean : clean;
+      return;
+    }
+    const sep = /^([A-Za-zÀ-ÖØ-öø-ÿ\s]{2,28}?)\s*(?::|—|–|-|\|)\s*(.+)$/.exec(clean);
+    if(sep){
+      const m = mapPdfLanguageLevel(sep[2]);
+      results.push({langue:sep[1].trim(), niveau:m.niveau, description:m.extra});
+    } else if(clean.length<=45){
+      const p = /^([A-Za-zÀ-ÖØ-öø-ÿ\s]{2,25})\s*\(([^)]+)\)/.exec(clean);
+      if(p){
+        const m = mapPdfLanguageLevel(p[2]);
+        results.push({langue:p[1].trim(), niveau:m.niveau, description:m.extra});
+      }
+    }
+  });
+  return results;
+}
+
+function parsePdfCertifications(lines){
+  const results = [];
+  lines.forEach(line=>{
+    const clean = line.replace(/^[•\-\*–—]\s*/,'').trim();
+    if(!clean) return;
+    let nom = clean, organisme = '', date = '', idCert = '';
+    const idM = /\((?:ID\s*:\s*|Score\s*)([^)]+)\)/i.exec(nom);
+    if(idM){
+      idCert = idM[1].trim();
+      nom = (nom.slice(0,idM.index) + nom.slice(idM.index+idM[0].length)).trim();
+    }
+    const parts = nom.split(/\s+—\s+|\s+\|\s+/);
+    if(parts.length>=2){
+      nom = parts[0].trim();
+      const meta = parts.slice(1).join(', ').trim();
+      const dm = new RegExp('('+PDF_DATE_TOK+')','i').exec(meta);
+      if(dm){
+        date = dm[1];
+        organisme = meta.replace(dm[0],'').replace(/^[,\s—-]+|[,\s—-]+$/g,'').trim();
+      } else organisme = meta;
+    }
+    if(nom) results.push({nom, organisme, date, idCert, lien:''});
+  });
+  return results;
+}
+
+function parsePdfProjects(lines){
+  const results = [];
+  let cur = null;
+  lines.forEach(line=>{
+    const isBullet = /^[•\-\*–—]\s+/.test(line);
+    if(cur && /^(R[eé]sultats?|Results?)\s*:\s*(.+)$/i.test(line)){
+      const m = /^(?:R[eé]sultats?|Results?)\s*:\s*(.+)$/i.exec(line);
+      if(m) cur.resultats = m[1].trim();
+      return;
+    }
+    if(cur && /^(Lien|Link|URL)\s*:\s*(.+)$/i.test(line)){
+      const m = /^(?:Lien|Link|URL)\s*:\s*(.+)$/i.exec(line);
+      if(m) cur.lien = m[1].trim();
+      return;
+    }
+    if(!cur || (!isBullet && cur.realisations && line.length<=75)){
+      cur = {nom:line.replace(/^[•\-\*–—]\s*/,''), contexte:'', technologies:'', realisations:'', resultats:'', lien:''};
+      results.push(cur);
+      return;
+    }
+    if(!isBullet && !cur.technologies && (line.indexOf(',')>=0 || /figma|python|sql|react|excel|java|git|notion/i.test(line)) && line.length<=70){
+      cur.technologies = line;
+      return;
+    }
+    if(!isBullet && !cur.contexte && !cur.realisations){
+      cur.contexte = line;
+      return;
+    }
+    const b = line.replace(/^[•\-\*–—]\s*/,'').trim();
+    cur.realisations = cur.realisations ? cur.realisations+'\n'+b : b;
+  });
+  return results;
+}
+
+function parsePdfActivities(lines){
+  const results = [];
+  let cur = null;
+  lines.forEach(line=>{
+    const isBullet = /^[•\-\*–—]\s+/.test(line);
+    const dr = !isBullet ? extractPdfDateRange(line) : null;
+    if(dr){
+      let fonction = dr.rest, organisation = '';
+      if(/ — | - /.test(fonction)){
+        const p = fonction.split(/\s+(?:—|-)\s+/);
+        fonction = p[0].trim(); organisation = p.slice(1).join(' ').trim();
+      }
+      cur = {fonction, organisation, ville:'', dateDebut:dr.dateDebut, dateFin:dr.dateFin, description:''};
+      results.push(cur);
+      return;
+    }
+    if(!cur){
+      cur = {fonction:line.replace(/^[•\-\*–—]\s*/,''), organisation:'', ville:'', dateDebut:'', dateFin:'', description:''};
+      results.push(cur);
+      return;
+    }
+    if(!isBullet && !cur.organisation && !cur.description && line.length<=80){
+      const p = line.split(','); cur.organisation = p[0].trim(); cur.ville = p.slice(1).join(',').trim();
+      return;
+    }
+    const b = line.replace(/^[•\-\*–—]\s*/,'').trim();
+    cur.description = cur.description ? cur.description+'\n'+b : b;
+  });
+  return results;
+}
+
+async function processPdfBytes(bytes, filename){
+  hidePdfAlert();
+  setPdfProgress(20, t('Extraction et analyse du CV en cours…'));
+
+  // 1. Check native header & encryption first, and also try PDF.js
+  const nativeRes = await extractPdfTextNativeFromBytes(bytes);
+  if(nativeRes.error === 'corrupted'){
+    setPdfProgress(null);
+    showPdfAlert('error', t('Impossible de lire le fichier.'), t('Ce fichier PDF est endommagé, invalide ou dans un format non pris en charge.'));
+    return;
+  }
+  if(nativeRes.error === 'encrypted'){
+    setPdfProgress(null);
+    showPdfAlert('error', t('Fichier PDF protégé'), t('Ce fichier PDF est protégé par mot de passe ou chiffré. Veuillez exporter une version non protégée de votre CV.'));
+    return;
+  }
+
+  const pdfJsRes = await extractWithPdfJs(bytes);
+  if(pdfJsRes && pdfJsRes.error === 'encrypted'){
+    setPdfProgress(null);
+    showPdfAlert('error', t('Fichier PDF protégé'), t('Ce fichier PDF est protégé par mot de passe ou chiffré. Veuillez exporter une version non protégée de votre CV.'));
+    return;
+  }
+
+  setPdfProgress(82, t('Extraction et analyse du CV en cours…'));
+  const pdfJsCount = (pdfJsRes && pdfJsRes.items) ? pdfJsRes.items.length : 0;
+  const nativeCount = (nativeRes && nativeRes.items) ? nativeRes.items.length : 0;
+  const useItems = (pdfJsCount >= nativeCount && pdfJsCount > 0) ? pdfJsRes.items : (nativeRes.items || []);
+  const pageCount = (pdfJsRes && pdfJsRes.pageCount) ? pdfJsRes.pageCount : (nativeRes.pageCount || 1);
+  const pageWidth = (pdfJsRes && pdfJsRes.pageWidth) ? pdfJsRes.pageWidth : 595.28;
+
+  const ordered = reconstructReadingOrderFromItems(useItems, pageWidth);
+  const parsed = parseExtractedCvText(ordered.text, {
+    pageCount,
+    detectedLayout: ordered.detectedLayout
+  });
+
+  setPdfProgress(null);
+
+  const metaEl = document.getElementById('pdf-file-meta');
+  if(metaEl){
+    const layoutLbl = parsed.detectedLayout==='two-column'
+      ? t('Mise en page : double colonne')
+      : (parsed.detectedLayout==='table-heavy' ? t('Mise en page : tableaux détectés') : t('Mise en page : simple colonne'));
+    metaEl.innerHTML = '<span>'+esc(formatFileSize(bytes.length))+'</span>'
+      + '<span>·</span><span>'+esc(t('{0} page(s) analysée(s)', pageCount))+'</span>'
+      + (!parsed.isScanned ? '<span>·</span><span>'+esc(layoutLbl)+'</span>' : '');
+  }
+
+  if(parsed.isScanned){
+    showPdfAlert(
+      'warn',
+      t('PDF scanné ou basé sur une image détecté (reconnaissance optique OCR requise)'),
+      t("Ce PDF ne contient aucun texte sélectionnable. Pour éviter d'importer un CV vide, vous pouvez lancer la reconnaissance optique de caractères (OCR) locale ou choisir un autre fichier PDF contenant du texte."),
+      '<button type="button" class="btn-small primary" onclick="runPdfOcrFallback()">'+ICO.wand+'<span>'+esc(t('Lancer la reconnaissance optique (OCR)'))+'</span></button>'
+      +'<button type="button" class="btn-small" onclick="resetPdfImportState();document.getElementById(\'pdf-import-input\').click()">'+esc(t('Changer de fichier PDF'))+'</button>'
+    );
+    return;
+  }
+
+  _pdfExtractionResult = parsed;
+  _pdfDraftCv = parsed.cv;
+  const fBase = String(filename||'').replace(/\.pdf$/i,'').replace(/^CV_/i,'').replace(/_/g,' ').trim();
+  _pdfNewVersionName = deriveVersionName(_pdfDraftCv, fBase || t('Nouveau CV'));
+  renderPdfReviewScreen();
+}
+
+let _tesseractPromise = null;
+function ensureTesseractLoaded(){
+  if(window.Tesseract) return Promise.resolve(window.Tesseract);
+  if(_tesseractPromise) return _tesseractPromise;
+  _tesseractPromise = new Promise(resolve=>{
+    const s = document.createElement('script');
+    s.src = TESSERACT_CDN;
+    s.async = true;
+    const timer = setTimeout(()=>resolve(null), 8000);
+    s.onload = ()=>{ clearTimeout(timer); resolve(window.Tesseract || null); };
+    s.onerror = ()=>{ clearTimeout(timer); resolve(null); };
+    document.head.appendChild(s);
+  });
+  return _tesseractPromise;
+}
+
+async function runPdfOcrFallback(){
+  hidePdfAlert();
+  setPdfProgress(10, t('Reconnaissance optique (OCR) en cours — Page {0} / {1}…', 1, 1));
+  const Tesseract = await ensureTesseractLoaded();
+  if(!Tesseract || !_pdfJsDoc){
+    setPdfProgress(null);
+    showPdfAlert('error', t('PDF scanné ou basé sur une image détecté (reconnaissance optique OCR requise)'), t("Impossible d'exécuter l'OCR dans cet environnement ou aucun texte lisible n'a été trouvé sur l'image."));
+    return;
+  }
+  try{
+    const numPages = _pdfJsDoc.numPages || 1;
+    const pageTexts = [];
+    for(let p=1; p<=numPages; p++){
+      setPdfProgress(Math.round(((p-0.5)/numPages)*90), t('Reconnaissance optique (OCR) en cours — Page {0} / {1}…', p, numPages));
+      const page = await _pdfJsDoc.getPage(p);
+      const vp = page.getViewport({ scale: 2.0 });
+      const canvas = document.createElement('canvas');
+      canvas.width = vp.width; canvas.height = vp.height;
+      const ctx = canvas.getContext('2d');
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      const langCode = LANG==='en' ? 'eng' : 'fra+eng';
+      const res = await Tesseract.recognize(canvas, langCode);
+      if(res && res.data && res.data.text) pageTexts.push(res.data.text);
+    }
+    setPdfProgress(null);
+    const fullText = pageTexts.join('\n\n');
+    const parsed = parseExtractedCvText(fullText, { pageCount: _pdfJsDoc.numPages || 1, detectedLayout: 'single-column' });
+    if(parsed.isScanned){
+      showPdfAlert('error', t('PDF scanné ou basé sur une image détecté (reconnaissance optique OCR requise)'), t("Impossible d'exécuter l'OCR dans cet environnement ou aucun texte lisible n'a été trouvé sur l'image."));
+      return;
+    }
+    _pdfExtractionResult = parsed;
+    _pdfDraftCv = parsed.cv;
+    _pdfNewVersionName = deriveVersionName(_pdfDraftCv, t('Nouveau CV'));
+    renderPdfReviewScreen();
+  }catch(err){
+    setPdfProgress(null);
+    showPdfAlert('error', t('PDF scanné ou basé sur une image détecté (reconnaissance optique OCR requise)'), t("Impossible d'exécuter l'OCR dans cet environnement ou aucun texte lisible n'a été trouvé sur l'image."));
+  }
+}
+
+/* ---------- ÉCRAN DE VÉRIFICATION ET CORRECTION AVANT IMPORT ---------- */
+function confBadgeHtml(level){
+  if(level==='high') return '<span class="conf-tag high">'+ICO.check+'<span>'+esc(t('Confiance élevée'))+'</span></span>';
+  if(level==='medium') return '<span class="conf-tag medium">'+ICO.warn+'<span>'+esc(t('À vérifier'))+'</span></span>';
+  return '<span class="conf-tag low">'+ICO.warn+'<span>'+esc(t('Non détecté'))+'</span></span>';
+}
+
+function renderPdfReviewScreen(){
+  const host = document.getElementById('pdf-review-container');
+  const confirmBtn = document.getElementById('pdf-confirm-import-btn');
+  if(!host || !_pdfDraftCv || !_pdfExtractionResult) return;
+
+  host.style.display = 'flex';
+  if(confirmBtn) confirmBtn.style.display = 'inline-flex';
+
+  const res = _pdfExtractionResult;
+  const d = _pdfDraftCv;
+  const fc = res.fieldConfidences || {};
+
+  const uncertainHtml = (res.uncertainFields && res.uncertainFields.length)
+    ? '<div style="font-size:.73rem;font-weight:700;color:var(--warning);margin-top:2px;">'+esc(t('Champs signalés pour vérification ({0}) :', res.uncertainFields.length))+'</div>'
+      +'<div class="pdf-uncertain-list">'+res.uncertainFields.map(u=>'<span class="pdf-uncertain-chip">'+ICO.warn+'<b>'+esc(u.label)+'</b></span>').join('')+'</div>'
+    : '<div style="font-size:.73rem;color:var(--success);display:flex;align-items:center;gap:6px;">'+ICO.check+'<span>'+esc(t("Tous les champs principaux ont été identifiés avec une confiance élevée. Vérifiez et ajustez librement les données ci-dessous avant d'importer."))+'</span></div>';
+
+  const pFields = [
+    {k:'prenom', label:t('Prénom')},
+    {k:'nom', label:t('Nom')},
+    {k:'jobTitle', label:t('Intitulé du poste recherché'), span:2},
+    {k:'email', label:t('Email')},
+    {k:'telephone', label:t('Téléphone')},
+    {k:'ville', label:t('Ville / Pays')},
+    {k:'linkedin', label:'LinkedIn'},
+    {k:'portfolio', label:'Portfolio'},
+    {k:'github', label:'GitHub'},
+    {k:'permis', label:t('Permis de conduire')},
+    {k:'mobilite', label:t('Mobilité')}
+  ];
+
+  const personalInputsHtml = pFields.map(pf=>{
+    const val = d.personal[pf.k] || '';
+    const conf = fc['personal.'+pf.k] || (val ? 'high' : (['prenom','nom','jobTitle','email','telephone','ville'].indexOf(pf.k)>=0 ? 'low' : 'high'));
+    const isLow = conf==='low' || conf==='medium';
+    const badge = (['prenom','nom','jobTitle','email','telephone','ville'].indexOf(pf.k)>=0 || val) ? confBadgeHtml(val ? (conf==='low'?'medium':conf) : 'low') : '';
+    return '<div class="field'+(pf.span===2?' span-2':'')+(isLow && !val ? ' low-conf' : '')+'">'
+      +'<div class="field-label-row"><label for="pdf-rev-p-'+pf.k+'">'+esc(pf.label)+'</label>'+badge+'</div>'
+      +'<input type="text" id="pdf-rev-p-'+pf.k+'" value="'+escAttr(val)+'" oninput="updatePdfDraftPersonal(\''+pf.k+'\',this.value)">'
+    +'</div>';
+  }).join('');
+
+  const expCardsHtml = d.experiences.map((e,i)=>'<div class="item-card">'
+    +'<div class="item-card-label">'+esc(t('Expérience'))+' '+(i+1)+'</div>'
+    +'<div class="card-actions">'
+      +'<button type="button" class="btn-small" style="padding:2px 7px;font-size:.66rem;" onclick="reclassifyPdfDraftExp('+i+',\'projects\')" title="'+escAttr(t('Déplacer vers Projets'))+'">→ '+esc(t('Projets'))+'</button>'
+      +'<button type="button" class="btn-small" style="padding:2px 7px;font-size:.66rem;" onclick="reclassifyPdfDraftExp('+i+',\'activities\')" title="'+escAttr(t('Déplacer vers Activités'))+'">→ '+esc(t('Activités'))+'</button>'
+      +'<button type="button" class="btn-icon del" onclick="removePdfDraftItem(\'experiences\','+i+')" aria-label="'+escAttr(t('Supprimer'))+'">'+ICO.close+'</button>'
+    +'</div>'
+    +'<div class="form-grid-2">'
+      +'<div class="field"><label>'+esc(t('Poste'))+'</label><input type="text" value="'+escAttr(e.poste)+'" oninput="updatePdfDraftItem(\'experiences\','+i+',\'poste\',this.value)"></div>'
+      +'<div class="field"><label>'+esc(t('Entreprise'))+'</label><input type="text" value="'+escAttr(e.entreprise)+'" oninput="updatePdfDraftItem(\'experiences\','+i+',\'entreprise\',this.value)"></div>'
+      +'<div class="field"><label>'+esc(t('Ville / Pays'))+'</label><input type="text" value="'+escAttr(e.ville)+'" oninput="updatePdfDraftItem(\'experiences\','+i+',\'ville\',this.value)"></div>'
+      +'<div class="field"><label>'+esc(t('Date de début'))+'</label><input type="text" value="'+escAttr(e.dateDebut)+'" oninput="updatePdfDraftItem(\'experiences\','+i+',\'dateDebut\',this.value)"></div>'
+      +'<div class="field"><label>'+esc(t('Date de fin'))+'</label><input type="text" value="'+escAttr(e.dateFin)+'" oninput="updatePdfDraftItem(\'experiences\','+i+',\'dateFin\',this.value)"></div>'
+      +'<div class="field field-check"><input type="checkbox" id="pdf-exp-cur-'+i+'" '+(e.current?'checked':'')+' onchange="updatePdfDraftItem(\'experiences\','+i+',\'current\',this.checked)"><label for="pdf-exp-cur-'+i+'">'+esc(t('Poste actuel'))+'</label></div>'
+      +'<div class="field span-2"><label>'+esc(t('Description / réalisations'))+'</label><textarea oninput="updatePdfDraftItem(\'experiences\','+i+',\'description\',this.value)">'+esc(e.description)+'</textarea></div>'
+    +'</div></div>').join('');
+
+  const eduCardsHtml = d.education.map((e,i)=>'<div class="item-card">'
+    +'<div class="item-card-label">'+esc(t('Formation'))+' '+(i+1)+'</div>'
+    +'<div class="card-actions"><button type="button" class="btn-icon del" onclick="removePdfDraftItem(\'education\','+i+')" aria-label="'+escAttr(t('Supprimer'))+'">'+ICO.close+'</button></div>'
+    +'<div class="form-grid-2">'
+      +'<div class="field"><label>'+esc(t('Diplôme'))+'</label><input type="text" value="'+escAttr(e.diplome)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'diplome\',this.value)"></div>'
+      +'<div class="field"><label>'+esc(t('Établissement'))+'</label><input type="text" value="'+escAttr(e.etablissement)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'etablissement\',this.value)"></div>'
+      +'<div class="field"><label>'+esc(t('Ville / Pays'))+'</label><input type="text" value="'+escAttr(e.ville)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'ville\',this.value)"></div>'
+      +'<div class="field"><label>'+esc(t('Spécialisation'))+'</label><input type="text" value="'+escAttr(e.specialisation)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'specialisation\',this.value)"></div>'
+      +'<div class="field"><label>'+esc(t('Date début'))+'</label><input type="text" value="'+escAttr(e.dateDebut)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'dateDebut\',this.value)"></div>'
+      +'<div class="field"><label>'+esc(t('Date fin'))+'</label><input type="text" value="'+escAttr(e.dateFin)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'dateFin\',this.value)"></div>'
+      +'<div class="field span-2"><label>'+esc(t('Mention (optionnel)'))+'</label><input type="text" value="'+escAttr(e.mention)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'mention\',this.value)"></div>'
+      +'<div class="field span-2"><label>'+esc(t('Description / projets académiques (optionnel)'))+'</label><textarea oninput="updatePdfDraftItem(\'education\','+i+',\'description\',this.value)">'+esc(e.description)+'</textarea></div>'
+    +'</div></div>').join('');
+
+  const langCardsHtml = d.languages.map((l,i)=>'<div class="item-card">'
+    +'<div class="item-card-label">'+esc(t('Langue'))+' '+(i+1)+'</div>'
+    +'<div class="card-actions"><button type="button" class="btn-icon del" onclick="removePdfDraftItem(\'languages\','+i+')" aria-label="'+escAttr(t('Supprimer'))+'">'+ICO.close+'</button></div>'
+    +'<div class="form-grid-2">'
+      +'<div class="field"><label>'+esc(t('Langue'))+'</label><input type="text" value="'+escAttr(l.langue)+'" oninput="updatePdfDraftItem(\'languages\','+i+',\'langue\',this.value)"></div>'
+      +'<div class="field"><label>'+esc(t('Niveau (CECRL)'))+'</label><select onchange="updatePdfDraftItem(\'languages\','+i+',\'niveau\',this.value)">'+CEFR_LEVELS.map(lv=>'<option value="'+escAttr(lv)+'" '+(l.niveau===lv?'selected':'')+'>'+esc(lv==='Langue maternelle'?t('Langue maternelle'):lv)+'</option>').join('')+'</select></div>'
+      +'<div class="field span-2"><label>'+esc(t('Description courte (optionnel)'))+'</label><input type="text" value="'+escAttr(l.description)+'" oninput="updatePdfDraftItem(\'languages\','+i+',\'description\',this.value)"></div>'
+    +'</div></div>').join('');
+
+  const certCardsHtml = d.certifications.map((c,i)=>'<div class="item-card">'
+    +'<div class="item-card-label">'+esc(t('Certification'))+' '+(i+1)+'</div>'
+    +'<div class="card-actions"><button type="button" class="btn-icon del" onclick="removePdfDraftItem(\'certifications\','+i+')" aria-label="'+escAttr(t('Supprimer'))+'">'+ICO.close+'</button></div>'
+    +'<div class="form-grid-2">'
+      +'<div class="field span-2"><label>'+esc(t('Nom de la certification'))+'</label><input type="text" value="'+escAttr(c.nom)+'" oninput="updatePdfDraftItem(\'certifications\','+i+',\'nom\',this.value)"></div>'
+      +'<div class="field"><label>'+esc(t('Organisme'))+'</label><input type="text" value="'+escAttr(c.organisme)+'" oninput="updatePdfDraftItem(\'certifications\','+i+',\'organisme\',this.value)"></div>'
+      +'<div class="field"><label>'+esc(t('Date'))+'</label><input type="text" value="'+escAttr(c.date)+'" oninput="updatePdfDraftItem(\'certifications\','+i+',\'date\',this.value)"></div>'
+    +'</div></div>').join('');
+
+  const projCardsHtml = d.projects.map((p,i)=>'<div class="item-card">'
+    +'<div class="item-card-label">'+esc(t('Projet'))+' '+(i+1)+'</div>'
+    +'<div class="card-actions"><button type="button" class="btn-icon del" onclick="removePdfDraftItem(\'projects\','+i+')" aria-label="'+escAttr(t('Supprimer'))+'">'+ICO.close+'</button></div>'
+    +'<div class="form-grid-2">'
+      +'<div class="field"><label>'+esc(t('Nom du projet'))+'</label><input type="text" value="'+escAttr(p.nom)+'" oninput="updatePdfDraftItem(\'projects\','+i+',\'nom\',this.value)"></div>'
+      +'<div class="field"><label>'+esc(t('Technologies / outils'))+'</label><input type="text" value="'+escAttr(p.technologies)+'" oninput="updatePdfDraftItem(\'projects\','+i+',\'technologies\',this.value)"></div>'
+      +'<div class="field span-2"><label>'+esc(t('Contexte / description'))+'</label><input type="text" value="'+escAttr(p.contexte)+'" oninput="updatePdfDraftItem(\'projects\','+i+',\'contexte\',this.value)"></div>'
+      +'<div class="field span-2"><label>'+esc(t('Description / réalisations'))+'</label><textarea oninput="updatePdfDraftItem(\'projects\','+i+',\'realisations\',this.value)">'+esc(p.realisations)+'</textarea></div>'
+      +'<div class="field span-2"><label>'+esc(t('Résultats (optionnel)'))+'</label><input type="text" value="'+escAttr(p.resultats)+'" oninput="updatePdfDraftItem(\'projects\','+i+',\'resultats\',this.value)"></div>'
+    +'</div></div>').join('');
+
+  const customCardsHtml = (d.customSections||[]).map((cs,i)=>'<div class="item-card">'
+    +'<div class="item-card-label">'+esc(t('Section personnalisée'))+' '+(i+1)+'</div>'
+    +'<div class="card-actions"><button type="button" class="btn-icon del" onclick="removePdfDraftCustom('+i+')" aria-label="'+escAttr(t('Supprimer'))+'">'+ICO.close+'</button></div>'
+    +'<div class="form-grid-2">'
+      +'<div class="field"><label>'+esc(t('Titre de la section (Français)'))+'</label><input type="text" value="'+escAttr(cs.title)+'" oninput="updatePdfDraftCustom('+i+',\'title\',this.value)"></div>'
+      +'<div class="field"><label>'+esc(t('Type de contenu'))+'</label><select onchange="updatePdfDraftCustom('+i+',\'type\',this.value)">'
+        +'<option value="list" '+(cs.type==='list'?'selected':'')+'>'+esc(t('Liste à puces (une ligne par point)'))+'</option>'
+        +'<option value="paragraph" '+(cs.type==='paragraph'?'selected':'')+'>'+esc(t('Paragraphe de texte libre'))+'</option>'
+      +'</select></div>'
+      +'<div class="field span-2"><label>'+esc(t('Contenu de la section'))+'</label><textarea oninput="updatePdfDraftCustom('+i+',\'content\',this.value)">'+esc(cs.content)+'</textarea></div>'
+    +'</div></div>').join('');
+
+  host.innerHTML =
+    '<div class="pdf-conf-banner">'
+      +'<div class="pdf-conf-top">'
+        +'<span style="font-size:.82rem;font-weight:700;">'+esc(t("Résumé de l'extraction"))+'</span>'
+        +'<div class="pdf-conf-badges">'+confBadgeHtml(res.overallConfidence)+'</div>'
+      +'</div>'
+      +uncertainHtml
+    +'</div>'
+
+    +'<div class="pdf-dest-box">'
+      +'<span style="font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--text-muted);">'+esc(t("Mode d'importation"))+'</span>'
+      +'<div class="pdf-dest-options">'
+        +'<button type="button" class="pdf-dest-card '+(_pdfImportMode==='create'?'active':'')+'" onclick="setPdfImportMode(\'create\')">'
+          +'<span class="pdf-dest-title">'+ICO.plus+'<span>'+esc(t('Créer une nouvelle version du CV (recommandé)'))+'</span></span>'
+          +'<span class="pdf-dest-desc">'+esc(t('Conserve votre CV actuel intact et crée une nouvelle version dédiée dans votre navigateur.'))+'</span>'
+        +'</button>'
+        +'<button type="button" class="pdf-dest-card '+(_pdfImportMode==='replace'?'active':'')+'" onclick="setPdfImportMode(\'replace\')">'
+          +'<span class="pdf-dest-title">'+ICO.edit+'<span>'+esc(t('Remplacer le CV actuel'))+'</span></span>'
+          +'<span class="pdf-dest-desc">'+esc(t('Remplace le contenu du CV actif (une sauvegarde de secours automatique reste restaurable).'))+'</span>'
+        +'</button>'
+      +'</div>'
+      +(_pdfImportMode==='create'
+        ? '<div class="field" style="margin-top:4px;"><label for="pdf-new-ver-name">'+esc(t('Nom de la version importée'))+'</label><input type="text" id="pdf-new-ver-name" value="'+escAttr(_pdfNewVersionName)+'" oninput="_pdfNewVersionName=this.value"></div>'
+        : '')
+    +'</div>'
+
+    +'<details class="pdf-raw-drawer">'
+      +'<summary>'+esc(t('Afficher le texte brut extrait du PDF'))+'</summary>'
+      +'<div class="pdf-raw-text">'+esc(res.rawText)+'</div>'
+    +'</details>'
+
+    +'<div class="pdf-review-grid">'
+      +'<div class="pdf-rev-sec">'
+        +'<div class="pdf-rev-sec-head"><span class="pdf-rev-sec-title">'+esc(t('1. État civil & coordonnées'))+'</span></div>'
+        +'<div class="form-grid-2">'+personalInputsHtml+'</div>'
+      +'</div>'
+
+      +'<div class="pdf-rev-sec">'
+        +'<div class="pdf-rev-sec-head"><span class="pdf-rev-sec-title">'+esc(t('2. Profil professionnel'))+'</span>'+confBadgeHtml(d.summary.trim()?'high':'medium')+'</div>'
+        +'<div class="field"><label for="pdf-rev-summary" class="sr-only">'+esc(t('2. Profil professionnel'))+'</label><textarea id="pdf-rev-summary" oninput="_pdfDraftCv.summary=this.value">'+esc(d.summary)+'</textarea></div>'
+      +'</div>'
+
+      +'<div class="pdf-rev-sec">'
+        +'<div class="pdf-rev-sec-head"><span class="pdf-rev-sec-title">'+esc(t('3. Expériences professionnelles'))+' ('+d.experiences.length+')</span>'+confBadgeHtml(d.experiences.length?'high':'low')+'</div>'
+        +'<div>'+expCardsHtml+'</div>'
+        +'<button type="button" class="btn-append" onclick="addPdfDraftItem(\'experiences\')">'+esc(t('+ Ajouter une expérience'))+'</button>'
+      +'</div>'
+
+      +'<div class="pdf-rev-sec">'
+        +'<div class="pdf-rev-sec-head"><span class="pdf-rev-sec-title">'+esc(t('4. Formation'))+' ('+d.education.length+')</span>'+confBadgeHtml(d.education.length?'high':'low')+'</div>'
+        +'<div>'+eduCardsHtml+'</div>'
+        +'<button type="button" class="btn-append" onclick="addPdfDraftItem(\'education\')">'+esc(t('+ Ajouter une formation'))+'</button>'
+      +'</div>'
+
+      +'<div class="pdf-rev-sec">'
+        +'<div class="pdf-rev-sec-head"><span class="pdf-rev-sec-title">'+esc(t('5. Compétences'))+'</span>'+confBadgeHtml((d.skills.soft.length+d.skills.tools.length+d.skills.technical.length)?'high':'medium')+'</div>'
+        +'<div class="field"><label for="pdf-rev-sk-soft">'+esc(t('Compétences professionnelles (Gestion de projet, Communication...)'))+'</label><input type="text" id="pdf-rev-sk-soft" value="'+escAttr(d.skills.soft.join(', '))+'" oninput="updatePdfDraftList(\'soft\',this.value)"></div>'
+        +'<div class="field"><label for="pdf-rev-sk-tools">'+esc(t('Outils / logiciels (Excel, Power BI, Git, SAP...)'))+'</label><input type="text" id="pdf-rev-sk-tools" value="'+escAttr(d.skills.tools.join(', '))+'" oninput="updatePdfDraftList(\'tools\',this.value)"></div>'
+        +'<div class="field"><label for="pdf-rev-sk-tech">'+esc(t("Qualités (Rigueur, Autonomie, Esprit d'équipe...)"))+'</label><input type="text" id="pdf-rev-sk-tech" value="'+escAttr(d.skills.technical.join(', '))+'" oninput="updatePdfDraftList(\'technical\',this.value)"></div>'
+      +'</div>'
+
+      +'<div class="pdf-rev-sec">'
+        +'<div class="pdf-rev-sec-head"><span class="pdf-rev-sec-title">'+esc(t('6. Langues'))+' ('+d.languages.length+')</span>'+confBadgeHtml(d.languages.length?'high':'medium')+'</div>'
+        +'<div>'+langCardsHtml+'</div>'
+        +'<button type="button" class="btn-append" onclick="addPdfDraftItem(\'languages\')">'+esc(t('+ Ajouter une langue'))+'</button>'
+      +'</div>'
+
+      +'<div class="pdf-rev-sec">'
+        +'<div class="pdf-rev-sec-head"><span class="pdf-rev-sec-title">'+esc(t('7. Certifications'))+' ('+d.certifications.length+')</span></div>'
+        +'<div>'+certCardsHtml+'</div>'
+        +'<button type="button" class="btn-append" onclick="addPdfDraftItem(\'certifications\')">'+esc(t('+ Ajouter une certification'))+'</button>'
+      +'</div>'
+
+      +'<div class="pdf-rev-sec">'
+        +'<div class="pdf-rev-sec-head"><span class="pdf-rev-sec-title">'+esc(t('8. Projets'))+' ('+d.projects.length+')</span></div>'
+        +'<div>'+projCardsHtml+'</div>'
+        +'<button type="button" class="btn-append" onclick="addPdfDraftItem(\'projects\')">'+esc(t('+ Ajouter un projet'))+'</button>'
+      +'</div>'
+
+      +'<div class="pdf-rev-sec">'
+        +'<div class="pdf-rev-sec-head"><span class="pdf-rev-sec-title">'+esc(t("10. Centres d'intérêt"))+'</span></div>'
+        +'<div class="field"><label for="pdf-rev-interests" class="sr-only">'+esc(t("10. Centres d'intérêt"))+'</label><input type="text" id="pdf-rev-interests" value="'+escAttr((d.interests||[]).join(', '))+'" oninput="updatePdfDraftInterests(this.value)"></div>'
+      +'</div>'
+
+      +((d.customSections && d.customSections.length)
+        ? '<div class="pdf-rev-sec"><div class="pdf-rev-sec-head"><span class="pdf-rev-sec-title">'+esc(t('Sections personnalisées'))+' ('+d.customSections.length+')</span>'+confBadgeHtml('medium')+'</div><div>'+customCardsHtml+'</div></div>'
+        : '')
+    +'</div>';
+}
+
+function setPdfImportMode(mode){
+  _pdfImportMode = mode==='replace' ? 'replace' : 'create';
+  renderPdfReviewScreen();
+}
+
+function updatePdfDraftPersonal(key, val){
+  if(!_pdfDraftCv) return;
+  _pdfDraftCv.personal[key] = val;
+  if(OPTIONAL_KEYS.indexOf(key)>=0) _pdfDraftCv.optionalEnabled[key] = !!String(val||'').trim();
+}
+
+function updatePdfDraftItem(sec, idx, key, val){
+  if(!_pdfDraftCv || !_pdfDraftCv[sec] || !_pdfDraftCv[sec][idx]) return;
+  _pdfDraftCv[sec][idx][key] = val;
+}
+
+function addPdfDraftItem(sec){
+  if(!_pdfDraftCv || !SECTION_CONFIG[sec]) return;
+  _pdfDraftCv[sec].push(SECTION_CONFIG[sec].itemTemplate());
+  renderPdfReviewScreen();
+}
+
+function removePdfDraftItem(sec, idx){
+  if(!_pdfDraftCv || !_pdfDraftCv[sec]) return;
+  _pdfDraftCv[sec].splice(idx, 1);
+  renderPdfReviewScreen();
+}
+
+function reclassifyPdfDraftExp(idx, targetSec){
+  if(!_pdfDraftCv || !_pdfDraftCv.experiences[idx]) return;
+  const e = _pdfDraftCv.experiences.splice(idx, 1)[0];
+  if(targetSec==='projects'){
+    _pdfDraftCv.projects.push({
+      nom: [e.poste, e.entreprise].filter(Boolean).join(' — '),
+      contexte: formatDateRange(e.dateDebut, e.dateFin, e.current),
+      technologies: '',
+      realisations: e.description || '',
+      resultats: '',
+      lien: ''
+    });
+  } else if(targetSec==='activities'){
+    _pdfDraftCv.activities.push({
+      fonction: e.poste || '',
+      organisation: e.entreprise || '',
+      ville: e.ville || '',
+      dateDebut: e.dateDebut || '',
+      dateFin: e.dateFin || '',
+      description: e.description || ''
+    });
+  }
+  renderPdfReviewScreen();
+}
+
+function updatePdfDraftList(cat, rawVal){
+  if(!_pdfDraftCv) return;
+  _pdfDraftCv.skills[cat] = String(rawVal||'').split(',').map(s=>s.trim()).filter(Boolean);
+}
+
+function updatePdfDraftInterests(rawVal){
+  if(!_pdfDraftCv) return;
+  _pdfDraftCv.interests = String(rawVal||'').split(',').map(s=>s.trim()).filter(Boolean);
+}
+
+function updatePdfDraftCustom(idx, key, val){
+  if(!_pdfDraftCv || !_pdfDraftCv.customSections[idx]) return;
+  _pdfDraftCv.customSections[idx][key] = val;
+  if(key==='title') _pdfDraftCv.customSections[idx].titleEn = val;
+}
+
+function removePdfDraftCustom(idx){
+  if(!_pdfDraftCv || !_pdfDraftCv.customSections[idx]) return;
+  const removed = _pdfDraftCv.customSections.splice(idx, 1)[0];
+  if(removed){
+    _pdfDraftCv.sectionOrder = (_pdfDraftCv.sectionOrder||[]).filter(k=>k!=='custom:'+removed.id);
+  }
+  renderPdfReviewScreen();
+}
+
+async function confirmPdfImport(){
+  if(!_pdfDraftCv) return;
+  const clean = sanitizeCvData(_pdfDraftCv);
+  if(!clean) return;
+  clean.meta.theme = cv.meta.theme;
+  clean.meta.template = cv.meta.template || 'executive';
+
+  if(_pdfImportMode === 'replace'){
+    const ok = await askConfirm(t('Voulez-vous vraiment remplacer le contenu de votre CV actuel par les données importées du PDF ? (Une copie de secours automatique sera conservée).'));
+    if(!ok) return;
+    saveLocal(true);
+    cv = clean;
+    saveLocal(true);
+    renderAll();
+    closePdfImportModal();
+    resetPdfImportState();
+    showNotice("Le CV actuel a été remplacé par les données importées (l'état précédent reste restaurable dans « Versions »).", 'success');
+    return;
+  }
+
+  saveLocal(true);
+  const verName = (_pdfNewVersionName || '').trim() || deriveVersionName(clean, t('Nouveau CV'));
+  const newVerId = newId();
+  if(!writeCvSlot(newVerId, clean, verName.slice(0,60))){
+    showNotice("Stockage du navigateur plein : impossible d'enregistrer le CV importé.", 'error');
+    return;
+  }
+  currentId = newVerId;
+  cv = clean;
+  lastSavedJson = JSON.stringify(cv);
+  lastSaveTime = Date.now();
+  dirty = false;
+  renderAll();
+  const fileName = (_pdfImportFile && _pdfImportFile.name) ? _pdfImportFile.name : verName;
+  closePdfImportModal();
+  resetPdfImportState();
+  showNotice('CV importé depuis « {0} » dans une nouvelle version.', fileName, 'success');
 }
 
 (function init(){
