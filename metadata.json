@@ -1,0 +1,6 @@
+{
+  "name": "Générateur de CV ATS Professionnel",
+  "description": "Application professionnelle de création, d'optimisation ATS, de comparaison de versions et d'export PDF/Word de CV.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
