@@ -2993,4 +2993,126 @@ export async function extractPdfTextNativeFromBytes(bytes: Uint8Array): Promise<
   };
 }
 
+export interface TemplatePdfTheme {
+  isSerif: boolean;
+  centerHdr: boolean;
+  nameUpper: boolean;
+  titleUpper: boolean;
+  titleItalic: boolean;
+  nameColor: string;
+  titleColor: string;
+  hdrRuleColor: string;
+  hdrRuleWidth: number;
+  hdrBg: string | null;
+  secHeadColor: string;
+  secRuleColor: string;
+  secRuleWidth: number;
+  secHeadBg: string | null;
+}
+
+export function getTemplatePdfTheme(tpl: string, hasPhoto = false): TemplatePdfTheme {
+  const isSerif = tpl === 'executive' || tpl === 'academic' || tpl === 'classique';
+  const centerHdr = (tpl === 'executive' || tpl === 'academic' || tpl === 'classique') && !hasPhoto;
+  const titleUpper = !(tpl === 'executive' || tpl === 'academic' || tpl === 'classique');
+  const titleItalic = tpl === 'executive' || tpl === 'classique';
+  const SLATE_900 = '0.059 0.090 0.165'; // #0f172a
+  const NAVY_800  = '0.118 0.227 0.541'; // #1e3a8a
+  const BLUE_700  = '0.114 0.306 0.847'; // #1d4ed8
+  const TEAL_700  = '0.059 0.463 0.431'; // #0f766e
+  const SLATE_700 = '0.200 0.255 0.333'; // #334155
+  const SLATE_600 = '0.278 0.333 0.412'; // #475569
+
+  if (tpl === 'executive') {
+    return {
+      isSerif, centerHdr, nameUpper: true, titleUpper, titleItalic,
+      nameColor: SLATE_900, titleColor: NAVY_800,
+      hdrRuleColor: SLATE_900, hdrRuleWidth: 1.65, hdrBg: null,
+      secHeadColor: SLATE_900, secRuleColor: SLATE_900, secRuleWidth: 0.9, secHeadBg: null,
+    };
+  }
+  if (tpl === 'corporate') {
+    return {
+      isSerif, centerHdr, nameUpper: true, titleUpper, titleItalic,
+      nameColor: SLATE_900, titleColor: NAVY_800,
+      hdrRuleColor: NAVY_800, hdrRuleWidth: 1.65, hdrBg: '0.973 0.980 0.988',
+      secHeadColor: NAVY_800, secRuleColor: NAVY_800, secRuleWidth: 1.05, secHeadBg: '0.945 0.961 0.976',
+    };
+  }
+  if (tpl === 'moderne') {
+    return {
+      isSerif, centerHdr, nameUpper: true, titleUpper, titleItalic,
+      nameColor: SLATE_900, titleColor: BLUE_700,
+      hdrRuleColor: BLUE_700, hdrRuleWidth: 1.5, hdrBg: null,
+      secHeadColor: BLUE_700, secRuleColor: BLUE_700, secRuleWidth: 1.05, secHeadBg: null,
+    };
+  }
+  if (tpl === 'academic') {
+    return {
+      isSerif, centerHdr, nameUpper: true, titleUpper, titleItalic,
+      nameColor: SLATE_900, titleColor: SLATE_700,
+      hdrRuleColor: SLATE_700, hdrRuleWidth: 0.9, hdrBg: null,
+      secHeadColor: SLATE_900, secRuleColor: SLATE_600, secRuleWidth: 0.75, secHeadBg: null,
+    };
+  }
+  if (tpl === 'ats-minimal') {
+    return {
+      isSerif, centerHdr, nameUpper: true, titleUpper, titleItalic,
+      nameColor: SLATE_900, titleColor: SLATE_900,
+      hdrRuleColor: SLATE_900, hdrRuleWidth: 0.9, hdrBg: null,
+      secHeadColor: SLATE_900, secRuleColor: SLATE_900, secRuleWidth: 0.75, secHeadBg: null,
+    };
+  }
+  if (tpl === 'etudiant') {
+    return {
+      isSerif, centerHdr, nameUpper: true, titleUpper, titleItalic,
+      nameColor: SLATE_900, titleColor: TEAL_700,
+      hdrRuleColor: TEAL_700, hdrRuleWidth: 1.5, hdrBg: null,
+      secHeadColor: TEAL_700, secRuleColor: TEAL_700, secRuleWidth: 1.05, secHeadBg: null,
+    };
+  }
+  // Default: classique
+  return {
+    isSerif: true, centerHdr, nameUpper: true, titleUpper: false, titleItalic: true,
+    nameColor: SLATE_900, titleColor: SLATE_900,
+    hdrRuleColor: SLATE_900, hdrRuleWidth: 1.5, hdrBg: null,
+    secHeadColor: SLATE_900, secRuleColor: SLATE_900, secRuleWidth: 1.05, secHeadBg: null,
+  };
+}
+
+export function computeHybridColumnGeometry(padScale = 1): {
+  pageWidthPt: number;
+  pageHeightPt: number;
+  mxPt: number;
+  myPt: number;
+  contentWidthPt: number;
+  colGapPt: number;
+  colWidthPt: number;
+  leftXPt: number;
+  rightXPt: number;
+  dividerXPt: number;
+} {
+  const pageWidthPt = 595.28;
+  const pageHeightPt = 841.89;
+  const mxPt = +(45.35 * padScale).toFixed(2); // 16mm
+  const myPt = +(39.69 * padScale).toFixed(2); // 14mm
+  const contentWidthPt = +(pageWidthPt - 2 * mxPt).toFixed(2);
+  const colGapPt = +(13.5 * padScale).toFixed(2); // 18px at 96dpi
+  const colWidthPt = +((contentWidthPt - colGapPt) / 2).toFixed(2);
+  const leftXPt = mxPt;
+  const rightXPt = +(mxPt + colWidthPt + colGapPt).toFixed(2);
+  const dividerXPt = +(mxPt + colWidthPt + colGapPt / 2).toFixed(2);
+  return {
+    pageWidthPt,
+    pageHeightPt,
+    mxPt,
+    myPt,
+    contentWidthPt,
+    colGapPt,
+    colWidthPt,
+    leftXPt,
+    rightXPt,
+    dividerXPt,
+  };
+}
+
 

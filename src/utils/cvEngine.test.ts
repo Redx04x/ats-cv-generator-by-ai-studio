@@ -9,6 +9,8 @@ import {
   reconstructReadingOrderFromItems,
   parseExtractedCvText,
   partitionHybridSections,
+  getTemplatePdfTheme,
+  computeHybridColumnGeometry,
 } from './cvEngine';
 
 test('backward compatibility: sanitizes legacy v1/v2 CV data without losing fields', () => {
@@ -554,5 +556,43 @@ test('Hybride Compact global layout option: off by default, works with any templ
   assert.equal(legacySaved.meta.hybridCompact, true);
 });
 
+test('PDF 1-to-1 template theme & hybrid 2-column geometry match live preview CSS across all 7 templates', () => {
+  const execTheme = getTemplatePdfTheme('executive', false);
+  assert.equal(execTheme.isSerif, true);
+  assert.equal(execTheme.centerHdr, true);
+  assert.equal(execTheme.nameUpper, true);
+  assert.equal(execTheme.titleUpper, false);
+  assert.equal(execTheme.titleItalic, true);
 
+  const modTheme = getTemplatePdfTheme('moderne', false);
+  assert.equal(modTheme.isSerif, false);
+  assert.equal(modTheme.centerHdr, false);
+  assert.equal(modTheme.nameUpper, true);
+  assert.equal(modTheme.titleUpper, true);
+  assert.equal(modTheme.titleColor, '0.114 0.306 0.847'); // #1d4ed8
+  assert.equal(modTheme.secHeadColor, '0.114 0.306 0.847');
 
+  const corpTheme = getTemplatePdfTheme('corporate', false);
+  assert.equal(corpTheme.isSerif, false);
+  assert.equal(corpTheme.centerHdr, false);
+  assert.equal(corpTheme.hdrBg, '0.973 0.980 0.988');
+  assert.equal(corpTheme.secHeadBg, '0.945 0.961 0.976');
+
+  const etuTheme = getTemplatePdfTheme('etudiant', false);
+  assert.equal(etuTheme.titleColor, '0.059 0.463 0.431'); // #0f766e
+  assert.equal(etuTheme.secHeadColor, '0.059 0.463 0.431');
+
+  const acadTheme = getTemplatePdfTheme('academic', false);
+  assert.equal(acadTheme.isSerif, true);
+  assert.equal(acadTheme.centerHdr, true);
+  assert.equal(acadTheme.titleUpper, false);
+
+  const geom = computeHybridColumnGeometry(1);
+  assert.equal(geom.pageWidthPt, 595.28);
+  assert.equal(geom.pageHeightPt, 841.89);
+  assert.equal(geom.mxPt, 45.35);
+  assert.equal(geom.myPt, 39.69);
+  assert.equal(geom.leftXPt, 45.35);
+  assert.ok(geom.rightXPt > geom.pageWidthPt / 2);
+  assert.equal(geom.dividerXPt, +(geom.pageWidthPt / 2).toFixed(2));
+});
