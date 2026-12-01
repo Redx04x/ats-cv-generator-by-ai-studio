@@ -221,8 +221,20 @@ body:not(.theme-light) .brand-tag{color:#93c5fd;border-color:#3b82f6;}
 .tpl-card{background:var(--field-bg);border:1px solid var(--field-border);border-radius:6px;padding:7px 9px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:2px;transition:all .15s;color:var(--text-primary);}
 .tpl-card:hover{border-color:var(--text-muted);background:var(--panel-elevated);}
 .tpl-card.active{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent);}
-.tpl-card-name{font-size:.74rem;font-weight:700;display:flex;align-items:center;justify-content:space-between;}
+.tpl-card-name{font-size:.74rem;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;}
 .tpl-card-desc{font-size:.63rem;color:var(--text-muted);line-height:1.3;}
+.tpl-card.tpl-card-wide{grid-column:span 2;}
+.tpl-non-ats-badge{display:inline-flex;align-items:center;gap:3px;font-size:.58rem;font-weight:800;padding:1px 5px;border-radius:4px;background:var(--warning-soft);color:var(--warning);border:1px solid var(--warning);white-space:nowrap;line-height:1.25;}
+.tpl-hybrid-note{display:none;margin-top:8px;padding:9px 11px;border-radius:6px;background:var(--warning-soft);border:1px solid var(--warning);color:var(--text-primary);font-size:.71rem;line-height:1.45;}
+.tpl-hybrid-note.show{display:block;}
+.tpl-hybrid-note-text{color:var(--warning);font-weight:600;}
+.hybrid-col-panel{margin-top:7px;padding-top:7px;border-top:1px dashed var(--panel-border);display:flex;flex-direction:column;gap:5px;}
+.hybrid-col-panel-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:.66rem;font-weight:700;color:var(--text-secondary);flex-wrap:wrap;}
+.hybrid-col-list{display:flex;flex-wrap:wrap;gap:5px;}
+.hybrid-col-item{display:inline-flex;align-items:center;gap:4px;background:var(--field-bg);border:1px solid var(--panel-border);border-radius:5px;padding:3px 6px;font-size:.67rem;color:var(--text-primary);}
+.hybrid-col-btn{background:transparent;border:1px solid var(--field-border);color:var(--text-muted);border-radius:3px;padding:1px 5px;font-size:.62rem;font-weight:700;cursor:pointer;line-height:1.25;font-family:inherit;}
+.hybrid-col-btn:hover{color:var(--text-primary);border-color:var(--text-muted);}
+.hybrid-col-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;}
 
 /* ===== ATS panel ===== */
 .ats-panel{background:var(--card-inner);border:1px solid var(--panel-border);border-radius:8px;padding:12px;}
@@ -473,6 +485,40 @@ textarea{resize:vertical;min-height:60px;line-height:1.4;font-family:inherit;}
 #doc-target[data-template="etudiant"] .doc-header-row{border-bottom:2px solid #0f766e;text-align:left;}
 #doc-target[data-template="etudiant"] .doc-name,#doc-target[data-template="etudiant"] .doc-title,#doc-target[data-template="etudiant"] .doc-meta{text-align:left;}
 
+/* 8. Hybride Compact (2 colonnes en bas) — Exact Classique typography + 50%/50% 2-column bottom zone */
+#doc-target[data-template="hybride-compact"]{font-family:"Times New Roman",Times,serif;}
+#doc-target[data-template="hybride-compact"] .doc-name{letter-spacing:0;}
+#doc-target[data-template="hybride-compact"] .doc-title{color:#0f172a;font-style:italic;font-weight:700;text-transform:none;}
+#doc-target[data-template="hybride-compact"] .doc-sec-head{color:#0f172a;border-bottom:1.4px solid #0f172a;}
+#doc-target[data-template="hybride-compact"] .doc-header-row{border-bottom:2px solid #0f172a;}
+.doc-hybrid-bottom{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  column-gap:calc(18px * var(--cv-pad-scale));
+  margin-top:calc(9px * var(--cv-space-scale));
+  position:relative;
+  align-items:start;
+  break-inside:avoid;
+  page-break-inside:avoid;
+}
+.doc-hybrid-bottom.single-col{
+  grid-template-columns:minmax(0,1fr);
+}
+.doc-hybrid-bottom:not(.single-col)::before{
+  content:'';
+  position:absolute;
+  top:2px;
+  bottom:2px;
+  left:50%;
+  width:0;
+  border-left:1px solid #cbd5e1;
+  pointer-events:none;
+}
+.doc-hybrid-col{min-width:0;display:flex;flex-direction:column;}
+.doc-hybrid-col > .doc-block:first-child{margin-top:0;}
+.doc-hybrid-col .doc-block{break-inside:avoid;page-break-inside:avoid;}
+.doc-hybrid-col .doc-sec-head{width:100%;box-sizing:border-box;}
+
 /* Fit indicator */
 .fit-note{font-size:.7rem;padding:8px 16px;line-height:1.4;display:none;}
 .fit-note.info{color:var(--text-secondary);background:var(--card-inner);border-top:1px solid var(--panel-border);}
@@ -495,6 +541,7 @@ textarea{resize:vertical;min-height:60px;line-height:1.4;font-family:inherit;}
   .doc-scaler>#doc-target{position:static!important;transform:none!important;}
   #doc-target{box-shadow:none;width:100%;min-height:0;max-height:297mm;margin:0;overflow:hidden;text-rendering:geometricPrecision;}
   #doc-target.overflowing::after{display:none;}
+  .doc-block,.doc-entry,.doc-hybrid-bottom,.doc-hybrid-col .doc-block{break-inside:avoid;page-break-inside:avoid;}
 }
 
 /* ===== MOBILE MODE (<= 900px) ===== */
@@ -1012,6 +1059,14 @@ body.mobile .pdf-dest-options{grid-template-columns:1fr;}
               <span class="tpl-card-name">Étudiant</span>
               <span class="tpl-card-desc">Stages & premier emploi</span>
             </button>
+            <button type="button" class="tpl-card tpl-card-wide" data-tpl="hybride-compact" onclick="setTemplate('hybride-compact')" title="Mise en page hybride (2 colonnes en bas) conçue pour gagner de la place. Non optimisée pour les logiciels ATS anciens — idéale pour un envoi direct par e-mail ou à un recruteur humain.">
+              <span class="tpl-card-name"><span>Hybride Compact (2 colonnes en bas)</span><span class="tpl-non-ats-badge">⚠️ Non-ATS</span></span>
+              <span class="tpl-card-desc">Haut 1 col. + bas 2 col. (gain de place)</span>
+            </button>
+          </div>
+          <div class="tpl-hybrid-note" id="tpl-hybrid-note" role="note" aria-live="polite">
+            <div class="tpl-hybrid-note-text">Mise en page hybride (2 colonnes en bas) conçue pour gagner de la place. Non optimisée pour les logiciels ATS anciens — idéale pour un envoi direct par e-mail ou à un recruteur humain.</div>
+            <div class="hybrid-col-panel" id="hybrid-col-panel"></div>
           </div>
         </div>
       </div>
@@ -1849,7 +1904,16 @@ const I18N_EN = {
 "Déplacer vers Activités": "Move to Activities",
 "CV importé depuis « {0} » dans une nouvelle version.": "CV imported from “{0}” into a new version.",
 "Le CV actuel a été remplacé par les données importées (l'état précédent reste restaurable dans « Versions »).": "The current CV was replaced with the imported data (the previous state remains restorable in “Versions”).",
-"Voulez-vous vraiment remplacer le contenu de votre CV actuel par les données importées du PDF ? (Une copie de secours automatique sera conservée).": "Do you really want to replace your current CV content with the data imported from the PDF? (An automatic backup copy will be kept)."
+"Voulez-vous vraiment remplacer le contenu de votre CV actuel par les données importées du PDF ? (Une copie de secours automatique sera conservée).": "Do you really want to replace your current CV content with the data imported from the PDF? (An automatic backup copy will be kept).",
+"Hybride Compact (2 colonnes en bas)": "Compact Hybrid (2 bottom columns)",
+"Haut 1 col. + bas 2 col. (gain de place)": "Top 1 col. + bottom 2 col. (space-saving)",
+"Mise en page hybride (2 colonnes en bas) conçue pour gagner de la place. Non optimisée pour les logiciels ATS anciens — idéale pour un envoi direct par e-mail ou à un recruteur humain.": "Hybrid layout (2 bottom columns) designed to save vertical space. Not optimized for legacy ATS parsers — ideal for direct email or human recruiters.",
+"Répartition des colonnes du bas (Gauche / Droite) :": "Bottom columns assignment (Left / Right):",
+"Rééquilibrer auto": "Auto-balance",
+"Gauche": "Left",
+"Droite": "Right",
+"Colonne gauche": "Left column",
+"Colonne droite": "Right column"
 };
 function t(s){
   let r = (LANG==='en' && Object.prototype.hasOwnProperty.call(I18N_EN,s)) ? I18N_EN[s] : s;
@@ -1926,7 +1990,7 @@ function confirmDialogModal(){
    GÉNÉRATEUR DE CV ATS — MOTEUR APPLICATIF
    ========================================================================= */
 
-const ALLOWED_TEMPLATES = ['executive','corporate','moderne','academic','ats-minimal','classique','etudiant'];
+const ALLOWED_TEMPLATES = ['executive','corporate','moderne','academic','ats-minimal','classique','etudiant','hybride-compact'];
 const DEFAULT_PRO_ORDER = ['experiences','skills','education','certifications','projects','languages','activities','interests'];
 const DEFAULT_STUDENT_ORDER = ['education','projects','experiences','certifications','skills','languages','activities','interests'];
 
@@ -1946,7 +2010,7 @@ let cv = {
   sectionOrder: DEFAULT_PRO_ORDER.slice(),
   photo: { dataUrl:'', jpegUrl:'', enabled:false, position:'right', shape:'circle', source:'', crop:null, format:'jpeg', quality:0.9, width:0, height:0, byteSize:0 },
   offerText: '',
-  meta: { mode:'professionnel', template:'executive', theme:'dark', cvLang:'fr', autoFit:true, schemaVersion:3 }
+  meta: { mode:'professionnel', template:'executive', theme:'dark', cvLang:'fr', autoFit:true, hybridColumns:{}, schemaVersion:3 }
 };
 
 const CEFR_LEVELS = ['A1','A2','B1','B2','C1','C2','Langue maternelle'];
@@ -2194,15 +2258,178 @@ function getSectionDisplayLabel(key){
   return key;
 }
 
+function isHybridBottomSection(key){
+  return key==='skills' || key==='certifications' || key==='languages' || key==='interests' || String(key||'').indexOf('custom:')===0;
+}
+
+function isCvSectionNonEmpty(key){
+  if(key==='summary') return !!cv.summary.trim();
+  if(key==='experiences') return cv.experiences.some(e=>!SECTION_CONFIG.experiences.isEmpty(e));
+  if(key==='education') return cv.education.some(e=>!SECTION_CONFIG.education.isEmpty(e));
+  if(key==='skills') return !!(cv.skills.technical.length || cv.skills.tools.length || cv.skills.soft.length);
+  if(key==='languages') return cv.languages.some(l=>!SECTION_CONFIG.languages.isEmpty(l));
+  if(key==='certifications') return cv.certifications.some(c=>!SECTION_CONFIG.certifications.isEmpty(c));
+  if(key==='projects') return cv.projects.some(p=>!SECTION_CONFIG.projects.isEmpty(p));
+  if(key==='activities') return cv.activities.some(a=>!SECTION_CONFIG.activities.isEmpty(a));
+  if(key==='interests') return cv.interests.length > 0;
+  if(String(key||'').indexOf('custom:')===0){
+    const id = key.slice(7);
+    const cs = (cv.customSections||[]).find(c=>c.id===id);
+    return !!(cs && buildCustomSectionHTML(cs));
+  }
+  return false;
+}
+
+function estimateHybridSectionLines(key){
+  if(key==='skills'){
+    let lines = 1.5;
+    ['soft','tools','technical'].forEach(cat=>{
+      const arr = cv.skills[cat] || [];
+      if(arr.length) lines += Math.max(1, Math.ceil(arr.join(', ').length / 42));
+    });
+    return lines;
+  }
+  if(key==='certifications'){
+    const list = cv.certifications.filter(c=>!SECTION_CONFIG.certifications.isEmpty(c));
+    return 1.5 + list.length * 1.3;
+  }
+  if(key==='languages'){
+    const list = cv.languages.filter(l=>!SECTION_CONFIG.languages.isEmpty(l));
+    return 1.5 + list.reduce((acc,l)=>acc + 1 + ((l.description||'').trim()?0.8:0), 0);
+  }
+  if(key==='interests'){
+    return 1.5 + Math.max(1, Math.ceil(cv.interests.join(' • ').length / 45));
+  }
+  if(String(key||'').indexOf('custom:')===0){
+    const id = key.slice(7);
+    const cs = (cv.customSections||[]).find(c=>c.id===id);
+    if(!cs) return 2;
+    if(cs.type==='paragraph' || cs.type==='list'){
+      const lineCount = (cs.content||'').split('\n').filter(l=>l.trim()).length;
+      return 1.5 + Math.max(1, lineCount);
+    }
+    return 1.5 + ((cs.items||[]).length * 2.2);
+  }
+  return 2;
+}
+
+function partitionHybridCvSections(includeEmpty){
+  const order = getSectionOrder();
+  const overrides = (cv.meta && cv.meta.hybridColumns) || {};
+  const topKeys = [];
+  const bottomKeys = [];
+  order.forEach(k=>{
+    if(!includeEmpty && !isCvSectionNonEmpty(k)) return;
+    if(isHybridBottomSection(k)) bottomKeys.push(k);
+    else topKeys.push(k);
+  });
+
+  const leftKeys = [];
+  const rightKeys = [];
+  let leftLines = 0;
+  let rightLines = 0;
+  const skillsLines = bottomKeys.indexOf('skills')>=0 ? estimateHybridSectionLines('skills') : 0;
+  const certsLines  = bottomKeys.indexOf('certifications')>=0 ? estimateHybridSectionLines('certifications') : 0;
+  const langsLines  = bottomKeys.indexOf('languages')>=0 ? estimateHybridSectionLines('languages') : 0;
+  const intsLines   = bottomKeys.indexOf('interests')>=0 ? estimateHybridSectionLines('interests') : 0;
+
+  bottomKeys.forEach(k=>{
+    const h = estimateHybridSectionLines(k);
+    const manual = overrides[k];
+    if(manual==='left'){
+      leftKeys.push(k); leftLines += h; return;
+    }
+    if(manual==='right'){
+      rightKeys.push(k); rightLines += h; return;
+    }
+    if(k==='skills'){
+      leftKeys.push(k); leftLines += h;
+    } else if(k==='languages' || k==='interests'){
+      rightKeys.push(k); rightLines += h;
+    } else if(k==='certifications'){
+      if(skillsLines > 0 && (skillsLines + certsLines <= langsLines + intsLines + 1.5)){
+        leftKeys.push(k); leftLines += h;
+      } else {
+        rightKeys.push(k); rightLines += h;
+      }
+    } else {
+      if(leftLines <= rightLines){
+        leftKeys.push(k); leftLines += h;
+      } else {
+        rightKeys.push(k); rightLines += h;
+      }
+    }
+  });
+  return {topKeys, leftKeys, rightKeys};
+}
+
+function setHybridSectionCol(key, col){
+  if(!cv.meta.hybridColumns || typeof cv.meta.hybridColumns!=='object') cv.meta.hybridColumns = {};
+  if(col==='left' || col==='right') cv.meta.hybridColumns[key] = col;
+  else delete cv.meta.hybridColumns[key];
+  renderHybridColumnControls();
+  renderSectionOrderManager();
+  onDataChange();
+}
+
+function resetHybridColumns(){
+  cv.meta.hybridColumns = {};
+  renderHybridColumnControls();
+  renderSectionOrderManager();
+  onDataChange();
+}
+
+function renderHybridColumnControls(){
+  const noteEl = document.getElementById('tpl-hybrid-note');
+  const panelEl = document.getElementById('hybrid-col-panel');
+  if(!noteEl || !panelEl) return;
+  const isHybrid = cv.meta.template === 'hybride-compact';
+  noteEl.classList.toggle('show', isHybrid);
+  if(!isHybrid){
+    panelEl.innerHTML = '';
+    return;
+  }
+  const part = partitionHybridCvSections(true);
+  const leftSet = new Set(part.leftKeys);
+  const allBottom = getSectionOrder().filter(isHybridBottomSection);
+  const hasManual = cv.meta.hybridColumns && Object.keys(cv.meta.hybridColumns).length > 0;
+  panelEl.innerHTML = '<div class="hybrid-col-panel-head">'
+      + '<span>'+esc(t('Répartition des colonnes du bas (Gauche / Droite) :'))+'</span>'
+      + (hasManual ? '<button type="button" class="hybrid-col-btn" onclick="resetHybridColumns()">'+esc(t('Rééquilibrer auto'))+'</button>' : '')
+    + '</div>'
+    + '<div class="hybrid-col-list">'
+    + allBottom.map(k=>{
+        const lbl = getSectionDisplayLabel(k);
+        const isLeft = leftSet.has(k);
+        return '<div class="hybrid-col-item">'
+          + '<span>'+esc(lbl)+'</span>'
+          + '<button type="button" class="hybrid-col-btn'+(isLeft?' active':'')+'" onclick="setHybridSectionCol(\''+k+'\',\'left\')" title="'+escAttr(t('Colonne gauche'))+'">'+esc(t('Gauche'))+'</button>'
+          + '<button type="button" class="hybrid-col-btn'+(!isLeft?' active':'')+'" onclick="setHybridSectionCol(\''+k+'\',\'right\')" title="'+escAttr(t('Colonne droite'))+'">'+esc(t('Droite'))+'</button>'
+        + '</div>';
+      }).join('')
+    + '</div>';
+}
+
 function renderSectionOrderManager(){
   const listEl = document.getElementById('sec-order-list');
   if(!listEl) return;
   const order = getSectionOrder();
+  const isHybrid = cv.meta.template === 'hybride-compact';
+  const part = isHybrid ? partitionHybridCvSections(true) : null;
+  const leftSet = part ? new Set(part.leftKeys) : null;
   listEl.innerHTML = order.map((key, idx)=>{
     const isCustom = key.indexOf('custom:')===0;
     const label = getSectionDisplayLabel(key);
+    let colToggle = '';
+    if(isHybrid && isHybridBottomSection(key)){
+      const isLeft = leftSet.has(key);
+      const nextCol = isLeft ? 'right' : 'left';
+      const badgeTxt = isLeft ? t('Gauche') : t('Droite');
+      colToggle = '<button type="button" class="hybrid-col-btn active" onclick="setHybridSectionCol(\''+key+'\',\''+nextCol+'\')" title="'+escAttr(isLeft?t('Colonne gauche'):t('Colonne droite'))+'">'+esc(badgeTxt)+'</button>';
+    }
     return '<div class="sec-order-chip'+(isCustom?' custom':'')+'" role="listitem">'
       + '<span>'+esc((idx+1)+'. '+label)+'</span>'
+      + colToggle
       + '<button type="button" onclick="moveSectionOrder('+idx+',-1)" '+(idx===0?'disabled':'')+' title="'+escAttr(t('Déplacer avant'))+'" aria-label="'+escAttr(t('Déplacer avant')+' '+label)+'">'+ICO.left+'</button>'
       + '<button type="button" onclick="moveSectionOrder('+idx+',1)" '+(idx===order.length-1?'disabled':'')+' title="'+escAttr(t('Déplacer après'))+'" aria-label="'+escAttr(t('Déplacer après')+' '+label)+'">'+ICO.right+'</button>'
     + '</div>';
@@ -2884,6 +3111,7 @@ function setTemplate(tpl){
   cv.meta.template = tpl;
   document.getElementById('doc-target').setAttribute('data-template', tpl);
   renderTemplateButtons();
+  renderSectionOrderManager();
   onDataChange();
 }
 function toggleAutoFit(on){
@@ -2917,6 +3145,7 @@ function renderTemplateButtons(){
     b.classList.toggle('active', active);
     b.setAttribute('aria-checked', String(active));
   });
+  if(typeof renderHybridColumnControls==='function') renderHybridColumnControls();
 }
 function toggleTheme(){
   cv.meta.theme = cv.meta.theme==='dark' ? 'light' : 'dark';
@@ -3147,19 +3376,51 @@ function renderPreview(){
     languages: buildLanguagesHTML, certifications: buildCertificationsHTML, projects: buildProjectsHTML,
     activities: buildActivitiesHTML, interests: buildInterestsHTML
   };
+  function buildSectionBlockByKey(key){
+    if(builders[key]) return builders[key]();
+    if(key.indexOf('custom:')===0){
+      const id = key.slice(7);
+      const cs = (cv.customSections||[]).find(c=>c.id===id);
+      if(cs) return buildCustomSectionHTML(cs);
+    }
+    return null;
+  }
+
   let html='';
   const sb = buildSummaryHTML();
   if(sb) html += wrapBlock(sb);
-  getSectionOrder().forEach(key=>{
-    let block = null;
-    if(builders[key]) block = builders[key]();
-    else if(key.indexOf('custom:')===0){
-      const id = key.slice(7);
-      const cs = (cv.customSections||[]).find(c=>c.id===id);
-      if(cs) block = buildCustomSectionHTML(cs);
+
+  if(cv.meta.template === 'hybride-compact'){
+    const part = partitionHybridCvSections(false);
+    part.topKeys.forEach(key=>{
+      const block = buildSectionBlockByKey(key);
+      if(block) html += wrapBlock(block);
+    });
+    const leftHtml = part.leftKeys.map(key=>{
+      const block = buildSectionBlockByKey(key);
+      return block ? wrapBlock(block) : '';
+    }).filter(Boolean).join('');
+    const rightHtml = part.rightKeys.map(key=>{
+      const block = buildSectionBlockByKey(key);
+      return block ? wrapBlock(block) : '';
+    }).filter(Boolean).join('');
+
+    if(leftHtml && rightHtml){
+      html += '<div class="doc-hybrid-bottom">'
+        + '<div class="doc-hybrid-col doc-hybrid-col-left">'+leftHtml+'</div>'
+        + '<div class="doc-hybrid-col doc-hybrid-col-right">'+rightHtml+'</div>'
+      + '</div>';
+    } else if(leftHtml || rightHtml){
+      html += '<div class="doc-hybrid-bottom single-col">'
+        + '<div class="doc-hybrid-col">'+(leftHtml || rightHtml)+'</div>'
+      + '</div>';
     }
-    if(block) html += wrapBlock(block);
-  });
+  } else {
+    getSectionOrder().forEach(key=>{
+      const block = buildSectionBlockByKey(key);
+      if(block) html += wrapBlock(block);
+    });
+  }
   document.getElementById('doc-sections').innerHTML = html;
 }
 
@@ -3402,7 +3663,7 @@ function renderATSResults(score, goods, warns){
 
 function renderATSChecklist(f){
   const items = [
-    {label:'Structure en une seule colonne', ok:true},
+    {label:'Structure en une seule colonne', ok:cv.meta.template !== 'hybride-compact'},
     {label:'Noms de sections standards', ok:true},
     {label:'Aucune barre de compétence graphique', ok:true},
     {label:'Aucune icône ou élément décoratif inutile', ok:true},
@@ -4203,7 +4464,7 @@ function emptyCv(theme){
     sectionOrder:DEFAULT_PRO_ORDER.slice(),
     photo:{dataUrl:'',jpegUrl:'',enabled:false,position:'right',shape:'circle',source:'',crop:null,format:'jpeg',quality:0.9,width:0,height:0,byteSize:0},
     offerText:'',
-    meta:{mode:'professionnel',template:'executive',theme:theme||'dark',cvLang:LANG==='en'?'en':'fr',autoFit:true,schemaVersion:SCHEMA_VERSION}
+    meta:{mode:'professionnel',template:'executive',theme:theme||'dark',cvLang:LANG==='en'?'en':'fr',autoFit:true,hybridColumns:{},schemaVersion:SCHEMA_VERSION}
   };
 }
 
@@ -4293,6 +4554,14 @@ function sanitizeCvData(raw){
     out.meta.theme    = src.meta.theme==='light' ? 'light' : 'dark';
     out.meta.cvLang   = src.meta.cvLang==='en' ? 'en' : 'fr';
     out.meta.autoFit  = src.meta.autoFit !== false;
+    if(isObj(src.meta.hybridColumns)){
+      const hc = {};
+      Object.keys(src.meta.hybridColumns).forEach(k=>{
+        const v = src.meta.hybridColumns[k];
+        if(v==='left' || v==='right') hc[k] = v;
+      });
+      out.meta.hybridColumns = hc;
+    }
   }
   out.sectionOrder = resolveSectionOrder(out.meta.mode, src.sectionOrder, out.customSections);
   out.meta.schemaVersion = SCHEMA_VERSION;
@@ -5252,7 +5521,7 @@ function buildDocBlocks(){
     parseBulletLines(text).forEach(it=>arr.push({k:it.level===2?'subbullet':'bullet', text:it.text}));
   };
   if(cv.summary.trim()){
-    blocks.push({title:D().profile.toUpperCase(), items:[{k:'para', text:cv.summary.trim()}]});
+    blocks.push({key:'summary', title:D().profile.toUpperCase(), items:[{k:'para', text:cv.summary.trim()}]});
   }
   const builders = {
     experiences:()=>{
@@ -5266,7 +5535,7 @@ function buildDocBlocks(){
         if(sub) items.push({k:'sub', text:sub});
         pushBullets(items, e.description);
       });
-      blocks.push({title:D().experiences.toUpperCase(), items});
+      blocks.push({key:'experiences', title:D().experiences.toUpperCase(), items});
     },
     education:()=>{
       const list = cv.education.filter(e=>!SECTION_CONFIG.education.isEmpty(e));
@@ -5280,7 +5549,7 @@ function buildDocBlocks(){
         if(e.mention) items.push({k:'italic', text:e.mention});
         if(e.description) items.push({k:'para', text:e.description});
       });
-      blocks.push({title:D().education.toUpperCase(), items});
+      blocks.push({key:'education', title:D().education.toUpperCase(), items});
     },
     skills:()=>{
       const s=cv.skills;
@@ -5289,7 +5558,7 @@ function buildDocBlocks(){
       if(s.soft.length)      items.push({k:'labelval', label:D().skillsPro+D().colon, val:s.soft.join(', ')});
       if(s.tools.length)     items.push({k:'labelval', label:D().tools+D().colon, val:s.tools.join(', ')});
       if(s.technical.length) items.push({k:'labelval', label:D().qualities+D().colon, val:s.technical.join(', ')});
-      blocks.push({title:D().skills.toUpperCase(), items});
+      blocks.push({key:'skills', title:D().skills.toUpperCase(), items});
     },
     languages:()=>{
       const list = cv.languages.filter(l=>!SECTION_CONFIG.languages.isEmpty(l));
@@ -5299,7 +5568,7 @@ function buildDocBlocks(){
         items.push({k:'row', left:l.langue, right:levelLabel(l.niveau), normalRight:true});
         if(l.description) items.push({k:'muted', text:l.description});
       });
-      blocks.push({title:D().languages.toUpperCase(), items});
+      blocks.push({key:'languages', title:D().languages.toUpperCase(), items});
     },
     certifications:()=>{
       const list = cv.certifications.filter(c=>!SECTION_CONFIG.certifications.isEmpty(c));
@@ -5312,7 +5581,7 @@ function buildDocBlocks(){
         if(c.lien)   t0 += ' '+c.lien;
         items.push({k:'bullet', text:t0});
       });
-      blocks.push({title:D().certifications.toUpperCase(), items});
+      blocks.push({key:'certifications', title:D().certifications.toUpperCase(), items});
     },
     projects:()=>{
       const list = cv.projects.filter(p=>!SECTION_CONFIG.projects.isEmpty(p));
@@ -5327,7 +5596,7 @@ function buildDocBlocks(){
         const extra=[]; if(p.resultats) extra.push(D().results+D().colon+p.resultats); if(p.lien) extra.push(p.lien);
         if(extra.length) items.push({k:'muted', text:extra.join(' — ')});
       });
-      blocks.push({title:D().projects.toUpperCase(), items});
+      blocks.push({key:'projects', title:D().projects.toUpperCase(), items});
     },
     activities:()=>{
       const list = cv.activities.filter(a=>!SECTION_CONFIG.activities.isEmpty(a));
@@ -5340,11 +5609,11 @@ function buildDocBlocks(){
         if(sub) items.push({k:'sub', text:sub});
         if(a.description) items.push({k:'para', text:a.description});
       });
-      blocks.push({title:D().activities.toUpperCase(), items});
+      blocks.push({key:'activities', title:D().activities.toUpperCase(), items});
     },
     interests:()=>{
       if(!cv.interests.length) return;
-      blocks.push({title:D().interests.toUpperCase(), items:[{k:'para', text:cv.interests.join('  •  ')}]});
+      blocks.push({key:'interests', title:D().interests.toUpperCase(), items:[{k:'para', text:cv.interests.join('  •  ')}]});
     }
   };
 
@@ -5359,11 +5628,11 @@ function buildDocBlocks(){
       const title = rawTitle.trim().toUpperCase();
       if(cs.type==='paragraph'){
         const txt = (cs.content||'').trim();
-        if(txt) blocks.push({title, items:[{k:'para', text:txt}]});
+        if(txt) blocks.push({key:k, title, items:[{k:'para', text:txt}]});
       } else if(cs.type==='list'){
         const items=[];
         pushBullets(items, cs.content||'');
-        if(items.length) blocks.push({title, items});
+        if(items.length) blocks.push({key:k, title, items});
       } else {
         const valid = (cs.items||[]).filter(it=>(it.title||'').trim()||(it.subtitle||'').trim()||(it.description||'').trim());
         if(!valid.length) return;
@@ -5375,11 +5644,26 @@ function buildDocBlocks(){
           if(sub) items.push({k:'sub', text:sub});
           pushBullets(items, it.description||'');
         });
-        blocks.push({title, items});
+        blocks.push({key:k, title, items});
       }
     }
   });
   return blocks;
+}
+
+function partitionDocBlocksForHybrid(blocks){
+  if(cv.meta.template !== 'hybride-compact'){
+    return {topBlocks:blocks, leftBlocks:[], rightBlocks:[]};
+  }
+  const part = partitionHybridCvSections(false);
+  const byKey = {};
+  blocks.forEach(b=>{ if(b && b.key) byKey[b.key] = b; });
+  const topBlocks = [];
+  if(byKey.summary) topBlocks.push(byKey.summary);
+  part.topKeys.forEach(k=>{ if(byKey[k]) topBlocks.push(byKey[k]); });
+  const leftBlocks  = part.leftKeys.map(k=>byKey[k]).filter(Boolean);
+  const rightBlocks = part.rightKeys.map(k=>byKey[k]).filter(Boolean);
+  return {topBlocks, leftBlocks, rightBlocks};
 }
 
 function buildMetaLinePlain(){
@@ -5393,7 +5677,8 @@ function buildMetaLinePlain(){
 
 function layoutDoc(sc, blocks, photo, extraPt){
   const tpl = cv.meta.template;
-  const isSerif = (tpl==='classique' || tpl==='executive' || tpl==='academic');
+  const isClassicLike = (tpl==='classique' || tpl==='hybride-compact');
+  const isSerif = (isClassicLike || tpl==='executive' || tpl==='academic');
   const F_REG  = isSerif ? 'F4' : 'F1';
   const F_BOLD = isSerif ? 'F5' : 'F2';
   const F_ITAL = isSerif ? 'F6' : 'F3';
@@ -5407,7 +5692,7 @@ function layoutDoc(sc, blocks, photo, extraPt){
   let y = H - my;
   const p = cv.personal;
   const fullName = ((p.prenom||'')+' '+(p.nom||'')).trim() || D().yourName;
-  const nameStr = (tpl==='classique'||tpl==='executive') ? fullName.toUpperCase() : fullName;
+  const nameStr = (isClassicLike||tpl==='executive') ? fullName.toUpperCase() : fullName;
   const nameSize = (tpl==='executive'?20.5:tpl==='academic'?18.5:19.5)*f;
   const titleSize = 11.2*f, metaSize = 9.0*f;
   const photoSize = photo ? 70.87*f : 0, photoGap = photo ? 12*s : 0;
@@ -5416,7 +5701,7 @@ function layoutDoc(sc, blocks, photo, extraPt){
   let ty = y - nameSize*0.85 - (tpl==='corporate'?6*s:0);
   if((p.jobTitle||'').trim()){
     ty -= 14*f;
-    const tl = wrapPdfLines(p.jobTitle.trim(), (tpl==='classique'||tpl==='executive')?F_ITAL:F_BOLD, titleSize, hdrW);
+    const tl = wrapPdfLines(p.jobTitle.trim(), (isClassicLike||tpl==='executive')?F_ITAL:F_BOLD, titleSize, hdrW);
     ty -= (tl.length-1)*13*f;
   }
   const metaStr = buildMetaLinePlain();
@@ -5429,42 +5714,69 @@ function layoutDoc(sc, blocks, photo, extraPt){
   y = Math.min(ty, photoBottom) - (tpl==='corporate'?10*s:7*s) - 9*s;
 
   const cut = [];
-  blocks.forEach(b=>{
-    const secStart = y;
-    y -= 6*s + 11*f + 3.5*s + (tpl==='corporate'?8*s:5.5*s);
-    const bodyStart = y;
-    b.items.forEach(it=>{
-      if(it.k==='gap'){ y -= it.pt*s; }
-      else if(it.k==='row'){ y -= 11*f; y -= gap; }
-      else if(it.k==='sub' || it.k==='italic' || it.k==='muted'){
-        const fk = it.k==='italic' ? F_ITAL : F_REG;
-        const sz = it.k==='sub' ? 9.5*f : 9.2*f;
-        const lines = wrapPdfLines(it.text, fk, sz, contentW);
-        y -= lines.length * lh + (it.k==='sub' ? 1.5*s : gap);
-      }
-      else if(it.k==='para'){
-        const lines = wrapPdfLines(it.text, F_REG, 9.8*f, contentW);
-        y -= lines.length * lh + gap;
-      }
-      else if(it.k==='bullet' || it.k==='subbullet'){
-        const isSub = it.k==='subbullet';
-        const indent = (isSub?21:11)*f;
-        const sz = (isSub?9.3:9.8)*f;
-        const step = isSub ? subLh : lh;
-        const lines = wrapPdfLines(it.text, F_REG, sz, contentW - indent);
-        y -= lines.length * step + (isSub?0.6:1)*s;
-      }
-      else if(it.k==='labelval'){
-        const lw = measurePdfText(it.label, F_BOLD, 9.8*f);
-        const lines = wrapPdfLines(it.val, F_REG, 9.8*f, Math.max(80, contentW - lw));
-        y -= lines.length * lh + 2*s;
+  function measureBlockList(list, startY, colW){
+    let cy = startY;
+    list.forEach(b=>{
+      const secStart = cy;
+      cy -= 6*s + 11*f + 3.5*s + (tpl==='corporate'?8*s:5.5*s);
+      const bodyStart = cy;
+      b.items.forEach(it=>{
+        if(it.k==='gap'){ cy -= it.pt*s; }
+        else if(it.k==='row'){
+          const rFont = it.normalRight ? F_REG : F_BOLD;
+          const rSize = (it.normalRight ? 9.6 : 9.3)*f;
+          const rw = it.right ? measurePdfText(it.right, rFont, rSize) : 0;
+          const maxLeft = Math.max(40, colW - (rw ? rw+10 : 0));
+          const leftLines = wrapPdfLines(it.left, F_BOLD, 10.2*f, maxLeft);
+          cy -= 11*f + Math.max(0, leftLines.length-1)*12*f + gap;
+        }
+        else if(it.k==='sub' || it.k==='italic' || it.k==='muted'){
+          const fk = it.k==='italic' ? F_ITAL : F_REG;
+          const sz = it.k==='sub' ? 9.5*f : 9.2*f;
+          const lines = wrapPdfLines(it.text, fk, sz, colW);
+          cy -= lines.length * lh + (it.k==='sub' ? 1.5*s : gap);
+        }
+        else if(it.k==='para'){
+          const lines = wrapPdfLines(it.text, F_REG, 9.8*f, colW);
+          cy -= lines.length * lh + gap;
+        }
+        else if(it.k==='bullet' || it.k==='subbullet'){
+          const isSub = it.k==='subbullet';
+          const indent = (isSub?21:11)*f;
+          const sz = (isSub?9.3:9.8)*f;
+          const step = isSub ? subLh : lh;
+          const lines = wrapPdfLines(it.text, F_REG, sz, Math.max(40, colW - indent));
+          cy -= lines.length * step + (isSub?0.6:1)*s;
+        }
+        else if(it.k==='labelval'){
+          const lw = measurePdfText(it.label, F_BOLD, 9.8*f);
+          const lines = wrapPdfLines(it.val, F_REG, 9.8*f, Math.max(50, colW - lw));
+          cy -= lines.length * lh + 2*s;
+        }
+      });
+      cy -= 2*s;
+      if(cy < minY){
+        cut.push(secStart < minY ? b.title : b.title + (bodyStart < minY ? '' : t(' (en partie)')));
       }
     });
-    y -= 2*s;
-    if(y < minY){
-      cut.push(secStart < minY ? b.title : b.title + (bodyStart < minY ? '' : t(' (en partie)')));
+    return cy;
+  }
+
+  if(tpl === 'hybride-compact'){
+    const part = partitionDocBlocksForHybrid(blocks);
+    y = measureBlockList(part.topBlocks, y, contentW);
+    if(part.leftBlocks.length && part.rightBlocks.length){
+      const colGap = 18 * s;
+      const colW = (contentW - colGap) / 2;
+      const yL = measureBlockList(part.leftBlocks, y, colW);
+      const yR = measureBlockList(part.rightBlocks, y, colW);
+      y = Math.min(yL, yR);
+    } else if(part.leftBlocks.length || part.rightBlocks.length){
+      y = measureBlockList(part.leftBlocks.concat(part.rightBlocks), y, contentW);
     }
-  });
+  } else {
+    y = measureBlockList(blocks, y, contentW);
+  }
 
   return {ok: y >= minY, endY:y, minY, cut};
 }
@@ -5496,7 +5808,8 @@ async function confirmOverflowExport(kind){
 
 function drawDoc(sc, blocks, photo){
   const tpl = cv.meta.template;
-  const isSerif = (tpl==='classique' || tpl==='executive' || tpl==='academic');
+  const isClassicLike = (tpl==='classique' || tpl==='hybride-compact');
+  const isSerif = (isClassicLike || tpl==='executive' || tpl==='academic');
   const F_REG  = isSerif ? 'F4' : 'F1';
   const F_BOLD = isSerif ? 'F5' : 'F2';
   const F_ITAL = isSerif ? 'F6' : 'F3';
@@ -5525,13 +5838,13 @@ function drawDoc(sc, blocks, photo){
 
   const p = cv.personal;
   const fullName = ((p.prenom||'')+' '+(p.nom||'')).trim() || D().yourName;
-  const nameStr = (tpl==='classique'||tpl==='executive') ? fullName.toUpperCase() : fullName;
+  const nameStr = (isClassicLike||tpl==='executive') ? fullName.toUpperCase() : fullName;
   const nameSize = (tpl==='executive'?20.5:tpl==='academic'?18.5:19.5)*f;
   const titleSize = 11.2*f, metaSize = 9.0*f;
   const photoSize = photo ? 70.87*f : 0, photoGap = photo ? 12*s : 0;
   const hdrX = (photo && photo.pos==='left') ? (mx + photoSize + photoGap) : mx;
   const hdrW = contentW - (photo ? photoSize+photoGap : 0);
-  const centerHdr = (tpl==='classique' || tpl==='executive') && !photo;
+  const centerHdr = (isClassicLike || tpl==='executive') && !photo;
 
   if(tpl==='corporate'){
     drawRect(mx-6, y - 54*f, contentW+12, 58*f, '0.945 0.961 0.976');
@@ -5575,7 +5888,7 @@ function drawDoc(sc, blocks, photo){
 
   if((p.jobTitle||'').trim()){
     ty -= 14*f;
-    const tFont = (tpl==='classique'||tpl==='executive') ? F_ITAL : F_BOLD;
+    const tFont = (isClassicLike||tpl==='executive') ? F_ITAL : F_BOLD;
     const tCol  = tpl==='moderne' ? ACCENT : MUTED;
     wrapPdfLines(p.jobTitle.trim(), tFont, titleSize, hdrW).forEach((ln,i)=>{
       if(i>0) ty -= 13*f;
@@ -5601,88 +5914,115 @@ function drawDoc(sc, blocks, photo){
   }
   y -= 9*s;
 
-  blocks.forEach(b=>{
-    y -= 6*s;
-    if(tpl==='corporate'){
-      drawRect(mx, y - 12*f, contentW, 15*f, '0.945 0.961 0.976');
-      drawRect(mx, y - 12*f, 2.5, 15*f, ACCENT);
-      drawText(b.title, F_BOLD, 9.8*f, mx+7, y - 9.5*f, ACCENT);
-      y -= 17*f;
-    } else {
-      y -= 11*f;
-      drawText(b.title, F_BOLD, (tpl==='executive'?9.4:10.3)*f, mx, y, ACCENT);
-      y -= 3.5*s;
-      drawLine(mx, y, W-mx, y, 0.7, RULE);
-      y -= 5.5*s;
-    }
+  function drawBlockList(list, startY, colX, colW){
+    let cy = startY;
+    list.forEach(b=>{
+      cy -= 6*s;
+      if(tpl==='corporate'){
+        drawRect(colX, cy - 12*f, colW, 15*f, '0.945 0.961 0.976');
+        drawRect(colX, cy - 12*f, 2.5, 15*f, ACCENT);
+        drawText(b.title, F_BOLD, 9.8*f, colX+7, cy - 9.5*f, ACCENT);
+        cy -= 17*f;
+      } else {
+        cy -= 11*f;
+        drawText(b.title, F_BOLD, (tpl==='executive'?9.4:10.3)*f, colX, cy, ACCENT);
+        cy -= 3.5*s;
+        drawLine(colX, cy, colX + colW, cy, 0.7, RULE);
+        cy -= 5.5*s;
+      }
 
-    b.items.forEach(it=>{
-      if(it.k==='gap'){ y -= it.pt*s; return; }
-      if(it.k==='row'){
-        y -= 11*f;
-        const rFont = it.normalRight ? F_REG : F_BOLD;
-        const rSize = (it.normalRight ? 9.6 : 9.3)*f;
-        const rw = it.right ? measurePdfText(it.right, rFont, rSize) : 0;
-        const maxLeft = contentW - (rw ? rw+10 : 0);
-        const leftLines = wrapPdfLines(it.left, F_BOLD, 10.2*f, maxLeft);
-        drawText(leftLines[0]||'', F_BOLD, 10.2*f, mx, y, BODY);
-        if(it.right) drawText(it.right, rFont, rSize, W - mx - rw, y, it.normalRight ? MUTED : BODY);
-        for(let i=1;i<leftLines.length;i++){
-          y -= 12*f;
-          drawText(leftLines[i], F_BOLD, 10.2*f, mx, y, BODY);
-        }
-        y -= gap;
-      }
-      else if(it.k==='sub' || it.k==='italic' || it.k==='muted'){
-        const fk = it.k==='italic' ? F_ITAL : F_REG;
-        const sz = (it.k==='sub' ? 9.5 : 9.2)*f;
-        const col = it.k==='italic' ? BODY : MUTED;
-        wrapPdfLines(it.text, fk, sz, contentW).forEach(ln=>{
-          y -= lh;
-          drawText(ln, fk, sz, mx, y, col);
-        });
-        y -= (it.k==='sub' ? 1.5*s : gap);
-      }
-      else if(it.k==='para'){
-        wrapPdfLines(it.text, F_REG, 9.8*f, contentW).forEach(ln=>{
-          y -= lh;
-          drawText(ln, F_REG, 9.8*f, mx, y, BODY);
-        });
-        y -= gap;
-      }
-      else if(it.k==='bullet' || it.k==='subbullet'){
-        const isSub = it.k==='subbullet';
-        const bulletX = mx + (isSub?12:3)*f;
-        const textX   = mx + (isSub?21:11)*f;
-        const sz = (isSub?9.3:9.8)*f;
-        const step = isSub ? subLh : lh;
-        const marker = isSub ? '\u2013' : '\u2022';
-        const lines = wrapPdfLines(it.text, F_REG, sz, contentW - (isSub?21:11)*f);
-        lines.forEach((ln,i)=>{
-          y -= step;
-          if(i===0) drawText(marker, F_REG, sz, bulletX, y, BODY);
-          drawText(ln, F_REG, sz, textX, y, BODY);
-        });
-        y -= (isSub?0.6:1)*s;
-      }
-      else if(it.k==='labelval'){
-        const sz = 9.8*f;
-        const lw = measurePdfText(it.label, F_BOLD, sz);
-        const lines = wrapPdfLines(it.val, F_REG, sz, Math.max(80, contentW - lw));
-        lines.forEach((ln,i)=>{
-          y -= lh;
-          if(i===0){
-            drawText(it.label, F_BOLD, sz, mx, y, BODY);
-            drawText(ln, F_REG, sz, mx + lw, y, BODY);
-          } else {
-            drawText(ln, F_REG, sz, mx, y, BODY);
+      b.items.forEach(it=>{
+        if(it.k==='gap'){ cy -= it.pt*s; return; }
+        if(it.k==='row'){
+          cy -= 11*f;
+          const rFont = it.normalRight ? F_REG : F_BOLD;
+          const rSize = (it.normalRight ? 9.6 : 9.3)*f;
+          const rw = it.right ? measurePdfText(it.right, rFont, rSize) : 0;
+          const maxLeft = Math.max(40, colW - (rw ? rw+10 : 0));
+          const leftLines = wrapPdfLines(it.left, F_BOLD, 10.2*f, maxLeft);
+          drawText(leftLines[0]||'', F_BOLD, 10.2*f, colX, cy, BODY);
+          if(it.right) drawText(it.right, rFont, rSize, colX + colW - rw, cy, it.normalRight ? MUTED : BODY);
+          for(let i=1;i<leftLines.length;i++){
+            cy -= 12*f;
+            drawText(leftLines[i], F_BOLD, 10.2*f, colX, cy, BODY);
           }
-        });
-        y -= 2*s;
-      }
+          cy -= gap;
+        }
+        else if(it.k==='sub' || it.k==='italic' || it.k==='muted'){
+          const fk = it.k==='italic' ? F_ITAL : F_REG;
+          const sz = (it.k==='sub' ? 9.5 : 9.2)*f;
+          const col = it.k==='italic' ? BODY : MUTED;
+          wrapPdfLines(it.text, fk, sz, colW).forEach(ln=>{
+            cy -= lh;
+            drawText(ln, fk, sz, colX, cy, col);
+          });
+          cy -= (it.k==='sub' ? 1.5*s : gap);
+        }
+        else if(it.k==='para'){
+          wrapPdfLines(it.text, F_REG, 9.8*f, colW).forEach(ln=>{
+            cy -= lh;
+            drawText(ln, F_REG, 9.8*f, colX, cy, BODY);
+          });
+          cy -= gap;
+        }
+        else if(it.k==='bullet' || it.k==='subbullet'){
+          const isSub = it.k==='subbullet';
+          const bulletX = colX + (isSub?12:3)*f;
+          const textX   = colX + (isSub?21:11)*f;
+          const sz = (isSub?9.3:9.8)*f;
+          const step = isSub ? subLh : lh;
+          const marker = isSub ? '\u2013' : '\u2022';
+          const lines = wrapPdfLines(it.text, F_REG, sz, Math.max(40, colW - (isSub?21:11)*f));
+          lines.forEach((ln,i)=>{
+            cy -= step;
+            if(i===0) drawText(marker, F_REG, sz, bulletX, cy, BODY);
+            drawText(ln, F_REG, sz, textX, cy, BODY);
+          });
+          cy -= (isSub?0.6:1)*s;
+        }
+        else if(it.k==='labelval'){
+          const sz = 9.8*f;
+          const lw = measurePdfText(it.label, F_BOLD, sz);
+          const lines = wrapPdfLines(it.val, F_REG, sz, Math.max(50, colW - lw));
+          lines.forEach((ln,i)=>{
+            cy -= lh;
+            if(i===0){
+              drawText(it.label, F_BOLD, sz, colX, cy, BODY);
+              drawText(ln, F_REG, sz, colX + lw, cy, BODY);
+            } else {
+              drawText(ln, F_REG, sz, colX, cy, BODY);
+            }
+          });
+          cy -= 2*s;
+        }
+      });
+      cy -= 2*s;
     });
-    y -= 2*s;
-  });
+    return cy;
+  }
+
+  if(tpl === 'hybride-compact'){
+    const part = partitionDocBlocksForHybrid(blocks);
+    y = drawBlockList(part.topBlocks, y, mx, contentW);
+    if(part.leftBlocks.length && part.rightBlocks.length){
+      const colGap = 18 * s;
+      const colW = (contentW - colGap) / 2;
+      const rightX = mx + colW + colGap;
+      const splitStartY = y - 6 * s;
+      const yL = drawBlockList(part.leftBlocks, y, mx, colW);
+      const yR = drawBlockList(part.rightBlocks, y, rightX, colW);
+      const splitEndY = Math.min(yL, yR) + 2 * s;
+      const divX = mx + colW + colGap / 2;
+      if(splitStartY > splitEndY){
+        drawLine(divX, splitStartY, divX, splitEndY, 0.5, '0.796 0.835 0.882');
+      }
+      y = Math.min(yL, yR);
+    } else if(part.leftBlocks.length || part.rightBlocks.length){
+      y = drawBlockList(part.leftBlocks.concat(part.rightBlocks), y, mx, contentW);
+    }
+  } else {
+    y = drawBlockList(blocks, y, mx, contentW);
+  }
 
   return ops.join('\n');
 }
@@ -5917,7 +6257,8 @@ function makeCirclePhotoPngBytes(){
 function buildDocxBytes(fit){
   const sc = fit.sc, f = sc.f, s = sc.s;
   const tpl = cv.meta.template;
-  const isSerif = (tpl==='classique' || tpl==='executive' || tpl==='academic');
+  const isClassicLikeDocx = (tpl==='classique' || tpl==='hybride-compact');
+  const isSerif = (isClassicLikeDocx || tpl==='executive' || tpl==='academic');
   const FONT    = isSerif ? 'Times New Roman' : 'Calibri';
   const ACCENT  = tpl==='moderne' ? '1E3A8A' : (tpl==='corporate' ? '0F172A' : (tpl==='executive' ? '1E293B' : '111827'));
   const BODY    = '111827';
@@ -5967,9 +6308,9 @@ function buildDocxBytes(fit){
 
   const p = cv.personal;
   const fullName = ((p.prenom||'')+' '+(p.nom||'')).trim() || D().yourName;
-  const nameStr = (tpl==='classique'||tpl==='executive') ? fullName.toUpperCase() : fullName;
+  const nameStr = (isClassicLikeDocx||tpl==='executive') ? fullName.toUpperCase() : fullName;
   const metaStr = buildMetaLinePlain();
-  const centerHdr = (tpl==='classique' || tpl==='executive') && !hasPhoto;
+  const centerHdr = (isClassicLikeDocx || tpl==='executive') && !hasPhoto;
   const hdrFill = tpl==='corporate' ? 'F1F5F9' : null;
 
   const hdrParas = [];
@@ -5981,7 +6322,7 @@ function buildDocxBytes(fit){
   }));
   if((p.jobTitle||'').trim()){
     hdrParas.push(wPara(wRun(p.jobTitle.trim(), {
-      pt:11.2, bold:tpl!=='classique'&&tpl!=='executive', italic:tpl==='classique'||tpl==='executive',
+      pt:11.2, bold:!isClassicLikeDocx&&tpl!=='executive', italic:isClassicLikeDocx||tpl==='executive',
       color: tpl==='moderne' ? ACCENT : MUTED
     }), {align: centerHdr?'center':'left', after: 2, fillHex: hdrFill}));
   }
@@ -6033,52 +6374,86 @@ function buildDocxBytes(fit){
     hdrParas.forEach(hp0=>body.push(hp0));
   }
 
-  fit.blocks.forEach(b=>{
-    body.push(wPara(wRun(b.title, {pt:10.3, bold:true, color:ACCENT}), {
-      before: 7, after: 3,
-      borderBottom: {sz:4, color:RULE},
-      fillHex: tpl==='corporate' ? 'F8FAFC' : null,
-      keepNext: true
-    }));
-    b.items.forEach(it=>{
-      if(it.k==='gap') return;
-      if(it.k==='row'){
-        const rightRun = it.right ? '<w:r><w:tab/></w:r>' + wRun(it.right, {pt: it.normalRight?9.6:9.3, bold:!it.normalRight, color: it.normalRight?MUTED:BODY}) : '';
-        body.push(wPara(wRun(it.left, {pt:10.2, bold:true, color:BODY}) + rightRun, {
-          before: 3, after: 1, rightTab: !!it.right, keepNext: true
-        }));
-      }
-      else if(it.k==='sub'){
-        body.push(wPara(wRun(it.text, {pt:9.5, color:MUTED}), {after: 1.5, keepNext:true}));
-      }
-      else if(it.k==='italic'){
-        body.push(wPara(wRun(it.text, {pt:9.5, italic:true, color:BODY}), {after: 1.5}));
-      }
-      else if(it.k==='muted'){
-        body.push(wPara(wRun(it.text, {pt:9.2, color:MUTED}), {after: 1.5}));
-      }
-      else if(it.k==='para'){
-        String(it.text||'').split('\n').filter(x=>x.trim()).forEach(ln=>{
-          body.push(wPara(wRun(ln.trim(), {pt:9.8, color:BODY}), {after: 2}));
-        });
-      }
-      else if(it.k==='bullet' || it.k==='subbullet'){
-        const isSub = it.k==='subbullet';
-        const marker = isSub ? '–  ' : '•  ';
-        const pt = isSub ? 9.3 : 9.8;
-        const leftTw = Math.round((isSub?420:220)*f);
-        const hangTw = Math.round((isSub?180:160)*f);
-        body.push(wPara(wRun(marker, {pt, color:BODY}) + wRun(it.text, {pt, color:BODY}), {
-          after: isSub ? 0.6 : 1,
-          indentLeft: leftTw,
-          hanging: hangTw
-        }));
-      }
-      else if(it.k==='labelval'){
-        body.push(wPara(wRun(it.label, {pt:9.8, bold:true, color:BODY}) + wRun(it.val, {pt:9.8, color:BODY}), {after: 2}));
-      }
+  function blocksToWordParas(blockList, tabW){
+    const out = [];
+    blockList.forEach(b=>{
+      out.push(wPara(wRun(b.title, {pt:10.3, bold:true, color:ACCENT}), {
+        before: 7, after: 3,
+        borderBottom: {sz:4, color:RULE},
+        fillHex: tpl==='corporate' ? 'F8FAFC' : null,
+        keepNext: true
+      }));
+      b.items.forEach(it=>{
+        if(it.k==='gap') return;
+        if(it.k==='row'){
+          const rightRun = it.right ? '<w:r><w:tab/></w:r>' + wRun(it.right, {pt: it.normalRight?9.6:9.3, bold:!it.normalRight, color: it.normalRight?MUTED:BODY}) : '';
+          out.push(wPara(wRun(it.left, {pt:10.2, bold:true, color:BODY}) + rightRun, {
+            before: 3, after: 1, rightTab: !!it.right, tabPos: tabW, keepNext: true
+          }));
+        }
+        else if(it.k==='sub'){
+          out.push(wPara(wRun(it.text, {pt:9.5, color:MUTED}), {after: 1.5, keepNext:true}));
+        }
+        else if(it.k==='italic'){
+          out.push(wPara(wRun(it.text, {pt:9.5, italic:true, color:BODY}), {after: 1.5}));
+        }
+        else if(it.k==='muted'){
+          out.push(wPara(wRun(it.text, {pt:9.2, color:MUTED}), {after: 1.5}));
+        }
+        else if(it.k==='para'){
+          String(it.text||'').split('\n').filter(x=>x.trim()).forEach(ln=>{
+            out.push(wPara(wRun(ln.trim(), {pt:9.8, color:BODY}), {after: 2}));
+          });
+        }
+        else if(it.k==='bullet' || it.k==='subbullet'){
+          const isSub = it.k==='subbullet';
+          const marker = isSub ? '–  ' : '•  ';
+          const pt = isSub ? 9.3 : 9.8;
+          const leftTw = Math.round((isSub?420:220)*f);
+          const hangTw = Math.round((isSub?180:160)*f);
+          out.push(wPara(wRun(marker, {pt, color:BODY}) + wRun(it.text, {pt, color:BODY}), {
+            after: isSub ? 0.6 : 1,
+            indentLeft: leftTw,
+            hanging: hangTw
+          }));
+        }
+        else if(it.k==='labelval'){
+          out.push(wPara(wRun(it.label, {pt:9.8, bold:true, color:BODY}) + wRun(it.val, {pt:9.8, color:BODY}), {after: 2}));
+        }
+      });
     });
-  });
+    return out;
+  }
+
+  if(tpl === 'hybride-compact'){
+    const part = partitionDocBlocksForHybrid(fit.blocks);
+    blocksToWordParas(part.topBlocks, CONTENT_TWIP).forEach(p0=>body.push(p0));
+    if(part.leftBlocks.length && part.rightBlocks.length){
+      const colTw = Math.floor(CONTENT_TWIP / 2);
+      const innerTabTw = colTw - 220;
+      const leftParas = blocksToWordParas(part.leftBlocks, innerTabTw);
+      const rightParas = blocksToWordParas(part.rightBlocks, innerTabTw);
+      body.push('<w:tbl><w:tblPr><w:tblW w:w="'+CONTENT_TWIP+'" w:type="dxa"/>'
+        + '<w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar>'
+        + '<w:tblBorders>'
+        + '<w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        + '<w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        + '<w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        + '<w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        + '<w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        + '<w:insideV w:val="single" w:sz="4" w:space="8" w:color="CBD5E1"/>'
+        + '</w:tblBorders></w:tblPr>'
+        + '<w:tblGrid><w:gridCol w:w="'+colTw+'"/><w:gridCol w:w="'+(CONTENT_TWIP-colTw)+'"/></w:tblGrid>'
+        + '<w:tr>'
+        + '<w:tc><w:tcPr><w:tcW w:w="'+colTw+'" w:type="dxa"/><w:tcMar><w:right w:w="180" w:type="dxa"/></w:tcMar></w:tcPr>'+leftParas.join('')+'</w:tc>'
+        + '<w:tc><w:tcPr><w:tcW w:w="'+(CONTENT_TWIP-colTw)+'" w:type="dxa"/><w:tcMar><w:left w:w="180" w:type="dxa"/></w:tcMar></w:tcPr>'+rightParas.join('')+'</w:tc>'
+        + '</w:tr></w:tbl>');
+    } else if(part.leftBlocks.length || part.rightBlocks.length){
+      blocksToWordParas(part.leftBlocks.concat(part.rightBlocks), CONTENT_TWIP).forEach(p0=>body.push(p0));
+    }
+  } else {
+    blocksToWordParas(fit.blocks, CONTENT_TWIP).forEach(p0=>body.push(p0));
+  }
 
   const sectPr = '<w:sectPr>'
     + '<w:pgSz w:w="'+W_TWIP+'" w:h="'+H_TWIP+'"/>'
@@ -6733,20 +7108,36 @@ function reconstructReadingOrderFromItems(items, pageWidth){
   const pageTexts = [];
   Array.from(byPage.keys()).sort((a,b)=>a-b).forEach(p=>{
     const pItems = byPage.get(p);
-    const bodyItems = pItems.filter(it=>it.y > 110);
     const midX = pageWidth * 0.46;
     const gutterMin = pageWidth * 0.36, gutterMax = pageWidth * 0.54;
-    let leftCount = 0, rightCount = 0, crossingGutter = 0;
+
+    let firstHeadingY = Infinity;
+    pItems.forEach(it=>{
+      const h = classifyPdfHeading(it.str);
+      if(h.type && h.type !== 'custom'){
+        if(it.y < firstHeadingY) firstHeadingY = it.y;
+      }
+    });
+    const headerCutoffY = (firstHeadingY !== Infinity && firstHeadingY > 25) ? Math.max(90, firstHeadingY - 6) : 110;
+    const bodyItems = pItems.filter(it=>it.y > headerCutoffY);
+
+    let leftCount = 0, rightCount = 0, crossingGutter = 0, leftHeadings = 0, rightHeadings = 0;
     bodyItems.forEach(it=>{
       const endX = it.x + (it.w || it.str.length*4.5);
+      const isHeading = classifyPdfHeading(it.str).type !== null;
       if(it.x < gutterMin && endX > gutterMax) crossingGutter++;
-      else if(it.x < midX) leftCount++;
-      else rightCount++;
+      else if(it.x < midX){
+        leftCount++;
+        if(isHeading) leftHeadings++;
+      } else {
+        rightCount++;
+        if(isHeading) rightHeadings++;
+      }
     });
-    const isTwoCol = bodyItems.length>=6 && leftCount>=3 && rightCount>=3 && crossingGutter<=Math.floor(bodyItems.length*0.15);
+    const isTwoCol = bodyItems.length>=6 && leftCount>=3 && rightCount>=3 && leftHeadings>=1 && rightHeadings>=1 && crossingGutter<=Math.floor(bodyItems.length*0.15);
     if(isTwoCol){
       twoColPages++;
-      const hLines = groupPdfLines(pItems.filter(it=>it.y<=110));
+      const hLines = groupPdfLines(pItems.filter(it=>it.y<=headerCutoffY));
       const lLines = groupPdfLines(bodyItems.filter(it=>it.x<midX));
       const rLines = groupPdfLines(bodyItems.filter(it=>it.x>=midX));
       pageTexts.push(hLines.lines.concat(lLines.lines, rLines.lines).join('\n'));
@@ -6764,38 +7155,36 @@ function reconstructReadingOrderFromItems(items, pageWidth){
 
 function groupPdfLines(items){
   if(!items || !items.length) return { lines:[], tableRows:0 };
-  const sorted = items.slice().sort((a,b)=>Math.abs(a.y-b.y)<=4 ? a.x-b.x : a.y-b.y);
+  // Strict transitive sort by vertical coordinate (top-down y ascending / PDF Y descending), then X ascending
+  const sortedByY = items.slice().sort((a,b)=>(a.y !== b.y ? a.y - b.y : a.x - b.x));
+  // Cluster items sharing the same Y coordinate within ±4px tolerance
   const rowGroups = [];
-  sorted.forEach(it=>{
+  sortedByY.forEach(it=>{
     const last = rowGroups[rowGroups.length-1];
-    if(last && Math.abs(last[0].y - it.y) <= 4.5) last.push(it);
+    if(last && Math.abs(last[0].y - it.y) <= 4) last.push(it);
     else rowGroups.push([it]);
   });
   let tableRows = 0;
   const lines = [];
   rowGroups.forEach(group=>{
     group.sort((a,b)=>a.x-b.x);
-    if(group.length >= 3){
-      let distinctCols = 1;
-      for(let i=1;i<group.length;i++){
-        const prev = group[i-1];
-        if(group[i].x - (prev.x + (prev.w||prev.str.length*4.5)) > 24) distinctCols++;
-      }
-      if(distinctCols >= 3){
-        tableRows++;
-        lines.push(group.map(g=>g.str).join(' | '));
-        return;
-      }
-    }
+    let distinctCols = 1;
     let lineStr = '';
     for(let i=0;i<group.length;i++){
       if(i===0) lineStr = group[0].str;
       else {
         const prev = group[i-1];
         const gap = group[i].x - (prev.x + (prev.w||prev.str.length*4.5));
-        lineStr += (gap > 28 ? ' — ' : ' ') + group[i].str;
+        const hasExistingSep = /[|•·—–-]$/.test(prev.str.trim()) || /^[|•·—–-]/.test(group[i].str.trim());
+        if(gap > 16 && !hasExistingSep){
+          distinctCols++;
+          lineStr += ' | ' + group[i].str;
+        } else {
+          lineStr += ' ' + group[i].str;
+        }
       }
     }
+    if(distinctCols >= 3) tableRows++;
     lines.push(lineStr.trim());
   });
   return { lines, tableRows };
@@ -6827,51 +7216,56 @@ function classifyPdfHeading(line){
   const trimmed = String(line||'').trim();
   if(!trimmed || trimmed.length > 68) return {type:null, rawTitle:''};
   if(/^[•\-\*–—]/.test(trimmed) || /@/.test(trimmed) || /\b(19|20)\d{2}\b/.test(trimmed)) return {type:null, rawTitle:''};
-  if(trimmed.indexOf('|')>=0 && trimmed.split('|').length>=3) return {type:null, rawTitle:''};
+  if(trimmed.indexOf('|')>=0){
+    const nonEmptyCols = trimmed.split('|').map(s=>s.trim()).filter(Boolean);
+    if(nonEmptyCols.length>=2) return {type:null, rawTitle:''};
+  }
   const clean = normPdfHeading(trimmed.replace(/:$/,''));
   if(!clean || clean.length < 3) return {type:null, rawTitle:''};
 
+  // Strict whitelist of standard French & English CV section headings
   const exactMap = {
     'profil':'summary','profil professionnel':'summary','resume':'summary','resume professionnel':'summary',
-    'a propos':'summary','objectif':'summary','objectif professionnel':'summary','profile':'summary',
-    'professional profile':'summary','summary':'summary','professional summary':'summary','executive summary':'summary',
-    'about me':'summary','objective':'summary',
+    'a propos':'summary','a propos de moi':'summary','objectif':'summary','objectif professionnel':'summary',
+    'synthese':'summary','profile':'summary','professional profile':'summary','summary':'summary',
+    'professional summary':'summary','executive summary':'summary','about me':'summary','objective':'summary',
     'experience':'experiences','experiences':'experiences','experience professionnelle':'experiences',
     'experiences professionnelles':'experiences','parcours professionnel':'experiences','emplois et stages':'experiences',
     'stages':'experiences','work experience':'experiences','professional experience':'experiences',
     'employment history':'experiences','career history':'experiences','work history':'experiences',
     'formation':'education','formations':'education','education':'education','education & formation':'education',
     'education and training':'education','diplomes':'education','diplomes et formations':'education',
-    'etudes':'education','parcours academique':'education','academic background':'education','qualifications':'education',
+    'etudes':'education','scolarite':'education','parcours academique':'education','academic background':'education','qualifications':'education',
     'competences':'skills','competences cles':'skills','competences techniques':'skills',
-    'competences professionnelles':'skills','savoir faire':'skills','skills':'skills','technical skills':'skills',
+    'competences professionnelles':'skills','competences techniques et fonctionnelles':'skills',
+    'savoir faire':'skills','skills':'skills','technical skills':'skills','hard skills':'skills',
     'core competencies':'skills','key skills':'skills','expertise':'skills',
     'outils':'tools','logiciels':'tools','outils & logiciels':'tools','outils et logiciels':'tools',
-    'outils informatiques':'tools','technologies':'tools','tools':'tools','tools & software':'tools','software':'tools',
-    'qualites':'qualities','savoir etre':'qualities','soft skills':'qualities','strengths':'qualities',
+    'outils informatiques':'tools','stack technique':'tools','technologies':'tools','tools':'tools',
+    'tools & software':'tools','software':'tools',
+    'qualites':'qualities','qualites personnelles':'qualities','atouts':'qualities','savoir etre':'qualities',
+    'soft skills':'qualities','strengths':'qualities',
     'langues':'languages','competences linguistiques':'languages','languages':'languages',
     'certifications':'certifications','certification':'certifications','certificats':'certifications',
-    'certifications & formations':'certifications','licenses & certifications':'certifications','certifications and licenses':'certifications',
+    'certifications & formations':'certifications','formations & certifications':'certifications',
+    'licenses & certifications':'certifications','certifications and licenses':'certifications',
     'projets':'projects','projets academiques':'projects','projets personnels':'projects','projets & realisations':'projects',
-    'projects':'projects','key projects':'projects','academic projects':'projects',
+    'realisations':'projects','projects':'projects','key projects':'projects','academic projects':'projects','personal projects':'projects',
     'activites':'activities','activites & engagement associatif':'activities','activites / engagement associatif':'activities',
     'engagement associatif':'activities','benevolat':'activities','vie associative':'activities','activities':'activities',
     'activities / volunteering':'activities','volunteering':'activities','volunteer experience':'activities','extracurricular activities':'activities',
-    "centres d'interet":'interests','centres d interet':'interests','interets':'interests','loisirs':'interests',
-    'hobbies':'interests','interests':'interests','hobbies & interests':'interests'
+    "centres d'interet":'interests','centres d interet':'interests',"centres d'interets":'interests','centres d interets':'interests',
+    'interets':'interests','loisirs':'interests','hobbies':'interests','interests':'interests','hobbies & interests':'interests'
   };
   if(exactMap[clean]) return {type:exactMap[clean], rawTitle:trimmed.replace(/:$/,'').trim()};
 
+  // Explicit custom section whitelist only (never classify arbitrary ALL-CAPS or short lines as sections)
   const customPatterns = [
     'publications','publications & conferences','conferences','distinctions','prix','prix & distinctions',
     'recompenses','brevets','references','awards','honors','honours','honors & awards','patents',
     'publications and conferences','research','recherche','enseignements','teaching','affiliations'
   ];
   if(customPatterns.indexOf(clean)>=0){
-    return {type:'custom', rawTitle:trimmed.replace(/^[\d]+[\.\)\-\s]+/,'').replace(/:$/,'').trim()};
-  }
-  const lettersOnly = trimmed.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g,'');
-  if(lettersOnly.length>=4 && trimmed.length<=42 && trimmed===trimmed.toUpperCase() && !/\d{3,}/.test(trimmed) && trimmed.indexOf('@')<0 && trimmed.split(/\s+/).length<=5){
     return {type:'custom', rawTitle:trimmed.replace(/^[\d]+[\.\)\-\s]+/,'').replace(/:$/,'').trim()};
   }
   return {type:null, rawTitle:''};
@@ -6888,7 +7282,10 @@ function extractPdfDateRange(line){
   const d1 = m[1].trim(), d2 = m[2].trim();
   const isCur = new RegExp('^'+PDF_CUR_TOK+'$','i').test(d2);
   const rest = (line.slice(0, m.index) + ' ' + line.slice(m.index + m[0].length))
-    .replace(/\s*[|—–·•]\s*$/,'').replace(/^\s*[|—–·•]\s*/,'').trim();
+    .replace(/\(\s*\)|\[\s*\]/g,'')
+    .replace(/\s*\|\s*\|\s*/g,' | ')
+    .replace(/\s*[|—–·•]\s*$/,'').replace(/^\s*[|—–·•]\s*/,'')
+    .replace(/\s+/g,' ').trim();
   return { dateDebut:d1, dateFin:isCur?'':d2, current:isCur, rest };
 }
 
@@ -6950,12 +7347,13 @@ function parseExtractedCvText(rawText, opts){
   const fieldConfidences = {};
   const uncertainFields = [];
 
+  // All lines appearing before the first recognized whitelisted section heading stay in the Header block
   const blocks = [{type:'header', title:'Header', lines:[]}];
   let seenFirstSection = false;
   for(let i=0;i<rawLines.length;i++){
     const line = rawLines[i];
     const h = classifyPdfHeading(line);
-    if(h.type && (i>0 || h.type!=='custom')){
+    if(h.type && (seenFirstSection || h.type!=='custom')){
       seenFirstSection = true;
       blocks.push({type:h.type, title:h.rawTitle, lines:[]});
     } else {
@@ -7024,30 +7422,45 @@ function parseExtractedCvText(rawText, opts){
   if(mobMatch){ outCv.personal.mobilite = mobMatch[1].trim(); outCv.optionalEnabled.mobilite = true; }
 
   const remHeader = [];
+  const pushCleanHdr = rawSeg=>{
+    const cleaned = String(rawSeg||'').replace(/^(curriculum\s+vitae|cv)\s*[:\-–—]?\s*/i,'').trim();
+    if(cleaned) remHeader.push(cleaned);
+  };
   headerLines.forEach(hLine=>{
-    const hasContact = (outCv.personal.email && hLine.toLowerCase().indexOf(outCv.personal.email)>=0)
-      || (outCv.personal.telephone && hLine.indexOf(outCv.personal.telephone)>=0)
-      || /linkedin\.com|github\.com/i.test(hLine);
-    if(hasContact){
-      hLine.split(/\s*[•·|]\s*|\s+—\s+/).forEach(seg=>{
-        const s = seg.trim();
-        if(!s || s.indexOf('@')>=0) return;
-        if(outCv.personal.telephone && s.indexOf(outCv.personal.telephone)>=0) return;
-        if(/linkedin\.com|github\.com|permis|licen[cs]e|mobilit[eé]|relocate/i.test(s)) return;
-        if(outCv.personal.portfolio && s.indexOf(outCv.personal.portfolio)>=0) return;
+    const segments = hLine.split(/\s*[•·|]\s*|\s+—\s+/).map(s=>s.trim()).filter(Boolean);
+    const nonContactSegments = [];
+    let hadContactToken = false;
+    segments.forEach(s=>{
+      const isEmail = s.indexOf('@')>=0 || (outCv.personal.email && s.toLowerCase().indexOf(outCv.personal.email)>=0);
+      const isPhone = !!(outCv.personal.telephone && s.indexOf(outCv.personal.telephone)>=0);
+      const isLink = /linkedin\.com|github\.com/i.test(s) || !!(outCv.personal.portfolio && s.indexOf(outCv.personal.portfolio)>=0);
+      const isPermisOrMob = /permis|licen[cs]e|mobilit[eé]|relocate/i.test(s);
+      if(isEmail || isPhone || isLink || isPermisOrMob){
+        hadContactToken = true;
+        return;
+      }
+      nonContactSegments.push(s);
+    });
+    if(hadContactToken){
+      nonContactSegments.forEach(s=>{
         if(!outCv.personal.ville && s.length>=2 && s.length<=48 && /[A-Za-zÀ-ÖØ-öø-ÿ]/.test(s)){
           outCv.personal.ville = s;
           fieldConfidences['personal.ville'] = 'high';
+        } else {
+          pushCleanHdr(s);
         }
       });
+    } else if(segments.length>=2 && hLine.indexOf(' | ')>=0){
+      segments.forEach(s=>pushCleanHdr(s));
     } else {
-      remHeader.push(hLine);
+      pushCleanHdr(hLine);
     }
   });
 
   if(remHeader.length > 0){
-    const firstLine = remHeader[0].replace(/^(curriculum\s+vitae|cv)\s*[:\-–—]?\s*/i,'').trim();
+    const firstLine = remHeader[0];
     const tokens = firstLine.split(/\s+/).filter(Boolean);
+    let hdrStartIdx = 1;
     if(tokens.length>=2 && tokens.length<=5 && !/\d/.test(firstLine) && firstLine.length<=55){
       const isUp = w=>w.length>1 && w===w.toUpperCase() && w!==w.toLowerCase();
       if(isUp(tokens[0]) && !isUp(tokens[tokens.length-1])){
@@ -7060,15 +7473,25 @@ function parseExtractedCvText(rawText, opts){
       fieldConfidences['personal.nom'] = 'high';
       fieldConfidences['personal.prenom'] = 'high';
     } else if(tokens.length===1 && !/\d/.test(firstLine)){
-      outCv.personal.prenom = tokens[0];
-      fieldConfidences['personal.prenom'] = 'medium';
-      fieldConfidences['personal.nom'] = 'low';
-      uncertainFields.push({field:'personal.nom', label:t('Nom'), confidence:'low'});
+      const secondLine = remHeader.length > 1 ? remHeader[1].trim() : '';
+      const secondTokens = secondLine.split(/\s+/).filter(Boolean);
+      if(secondLine && secondTokens.length>=1 && secondTokens.length<=2 && !/\d|,/.test(secondLine) && secondLine.length<=35 && !PDF_ROLE_OR_DEGREE_START_RE.test(secondLine)){
+        outCv.personal.prenom = tokens[0];
+        outCv.personal.nom = secondLine;
+        fieldConfidences['personal.nom'] = 'high';
+        fieldConfidences['personal.prenom'] = 'high';
+        hdrStartIdx = 2;
+      } else {
+        outCv.personal.prenom = tokens[0];
+        fieldConfidences['personal.prenom'] = 'medium';
+        fieldConfidences['personal.nom'] = 'low';
+        uncertainFields.push({field:'personal.nom', label:t('Nom'), confidence:'low'});
+      }
     }
-    for(let idx=1; idx<remHeader.length; idx++){
+    for(let idx=hdrStartIdx; idx<remHeader.length; idx++){
       const cand = remHeader[idx].trim();
       if(!cand) continue;
-      if(!outCv.personal.ville && (/^\d{5}\s+[A-Za-zÀ-ÖØ-öø-ÿ -]+$/.test(cand) || /^[A-Za-zÀ-ÖØ-öø-ÿ -]+,\s*(France|UK|Belgique|Suisse|Canada|USA|Germany|Maroc|Tunisie)$/i.test(cand))){
+      if(!outCv.personal.ville && (/^\d{5}\s+[A-Za-zÀ-ÖØ-öø-ÿ -]+$/.test(cand) || /^[A-Za-zÀ-ÖØ-öø-ÿ -]+,\s*(France|UK|Belgique|Suisse|Canada|USA|Germany|Maroc|Tunisie|Espagne|Italie|Luxembourg)$/i.test(cand))){
         outCv.personal.ville = cand;
         fieldConfidences['personal.ville'] = 'high';
         continue;
@@ -7076,7 +7499,10 @@ function parseExtractedCvText(rawText, opts){
       if(!outCv.personal.jobTitle && cand.length<=95){
         outCv.personal.jobTitle = cand;
         fieldConfidences['personal.jobTitle'] = 'high';
-      } else if(!seenFirstSection && cand.length>95 && !outCv.summary){
+      } else if(!outCv.personal.ville && cand.length<=45 && !/\d{2,}/.test(cand) && /,/.test(cand)){
+        outCv.personal.ville = cand;
+        fieldConfidences['personal.ville'] = 'medium';
+      } else if(cand.length>95 && !outCv.summary){
         outCv.summary = cand;
       }
     }
@@ -7189,18 +7615,53 @@ function parseExtractedCvText(rawText, opts){
   };
 }
 
+const PDF_ROLE_OR_DEGREE_START_RE = /^(ing[eé]nieur|d[eé]veloppeur|d[eé]veloppeuse|chef(?:fe)?|responsable|directeur|directrice|consultant|consultante|manager|lead|senior|junior|architecte|analyste|stagiaire|alternant|alternante|charg[eé]e?|technicien|technicienne|assistant|assistante|coordinateur|coordinatrice|contr[oô]leur|contr[oô]leuse|auditeur|auditrice|comptable|designer|product|project|data|software|full[\s-]?stack|front[\s-]?end|back[\s-]?end|devops|cloud|sre|cto|ceo|cfo|coo|vp|head|specialist|engineer|developer|director|intern|associate|master|licence|bachelor|doctorat|phd|dipl[oô]me|bts|dut|but|mba|m1|m2|l1|l2|l3|bac|classe\s+pr[eé]pa)\b/i;
+
+function isLikelyPdfAllCapsOrg(s){
+  const t0 = String(s||'').trim();
+  const letters = t0.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g,'');
+  if(letters.length < 2) return false;
+  return t0 === t0.toUpperCase() && !PDF_ROLE_OR_DEGREE_START_RE.test(t0);
+}
+
+function splitPdfOrgAndCity(rawOrg){
+  const s = String(rawOrg||'').trim();
+  if(!s) return { org:'', ville:'' };
+  if(s.indexOf(' | ')>=0){
+    const p = s.split(/\s+\|\s+/);
+    return { org:p[0].trim(), ville:p.slice(1).join(', ').trim() };
+  }
+  if(s.indexOf(',')>=0){
+    const p = s.split(',');
+    return { org:p[0].trim(), ville:p.slice(1).join(',').trim() };
+  }
+  if(/ — | - /.test(s)){
+    const p = s.split(/\s+(?:—|-)\s+/);
+    return { org:p[0].trim(), ville:p.slice(1).join(', ').trim() };
+  }
+  return { org:s, ville:'' };
+}
+
 function splitPdfTitleOrgCity(raw){
   let title = String(raw||'').trim(), org = '', ville = '';
-  if(/ — | - | \| /.test(title)){
-    const parts = title.split(/\s+(?:—|-|\|)\s+/);
-    title = parts[0].trim();
-    const restOrg = parts.slice(1).join(' — ').trim();
-    if(restOrg.indexOf(',')>=0){
-      const cp = restOrg.split(',');
-      org = cp[0].trim();
-      ville = cp.slice(1).join(',').trim();
-    } else {
-      org = restOrg;
+  if(/ \| | — | - /.test(title)){
+    const parts = title.split(/\s+(?:\||—|-)\s+/).map(p=>p.trim()).filter(Boolean);
+    if(parts.length >= 3){
+      if(isLikelyPdfAllCapsOrg(parts[0]) && PDF_ROLE_OR_DEGREE_START_RE.test(parts[1])){
+        org = parts[0]; title = parts[1];
+      } else {
+        title = parts[0]; org = parts[1];
+      }
+      ville = parts.slice(2).join(', ');
+    } else if(parts.length === 2){
+      if(isLikelyPdfAllCapsOrg(parts[0]) && (PDF_ROLE_OR_DEGREE_START_RE.test(parts[1]) || parts[1] !== parts[1].toUpperCase())){
+        const oc = splitPdfOrgAndCity(parts[0]);
+        org = oc.org; ville = oc.ville; title = parts[1];
+      } else {
+        title = parts[0];
+        const oc = splitPdfOrgAndCity(parts[1]);
+        org = oc.org; ville = oc.ville;
+      }
     }
   }
   return { title, org, ville };
@@ -7211,12 +7672,12 @@ function parsePdfExperiences(lines){
   let cur = null;
   for(let idx=0; idx<lines.length; idx++){
     const line = lines[idx];
-    if(line.indexOf('|')>=0 && line.split('|').length>=3){
-      const cells = line.split('|').map(c=>c.trim()).filter(Boolean);
-      if(/^(poste|role|position|title|entreprise|company|dates?)$/i.test(cells[0])) continue;
+    const pipeCells = line.indexOf('|')>=0 ? line.split('|').map(c=>c.trim()).filter(Boolean) : [];
+    if(pipeCells.length>=2 && /^(poste|role|position|title|entreprise|company|dates?)$/i.test(pipeCells[0]) && /^(poste|role|position|title|entreprise|company|dates?|missions?|description)$/i.test(pipeCells[1])) continue;
+    if(pipeCells.length>=4 && pipeCells.some(c=>extractPdfDateRange(c)!==null)){
       let poste='', entreprise='', dateDebut='', dateFin='', isCur=false;
       const desc = [];
-      cells.forEach(cell=>{
+      pipeCells.forEach(cell=>{
         const dr = extractPdfDateRange(cell);
         if(dr){ dateDebut=dr.dateDebut; dateFin=dr.dateFin; isCur=dr.current; if(dr.rest && !poste) poste=dr.rest; }
         else if(!poste) poste = cell;
@@ -7232,10 +7693,24 @@ function parsePdfExperiences(lines){
     const isBullet = /^[•\-\*–—]\s+/.test(line);
     const dr = !isBullet ? extractPdfDateRange(line) : null;
     if(dr){
-      if(!dr.rest && cur && !cur.dateDebut){
+      if(cur && !cur.dateDebut && !cur.description){
         cur.dateDebut = dr.dateDebut;
         cur.dateFin = dr.dateFin;
         cur.current = dr.current;
+        if(dr.rest){
+          if(!cur.entreprise && isLikelyPdfAllCapsOrg(cur.poste) && (PDF_ROLE_OR_DEGREE_START_RE.test(dr.rest) || dr.rest !== dr.rest.toUpperCase())){
+            const oc = splitPdfOrgAndCity(cur.poste);
+            cur.entreprise = oc.org;
+            if(oc.ville && !cur.ville) cur.ville = oc.ville;
+            const spRest = splitPdfTitleOrgCity(dr.rest);
+            cur.poste = spRest.title;
+            if(spRest.ville && !cur.ville) cur.ville = spRest.ville;
+          } else if(!cur.entreprise){
+            const oc = splitPdfOrgAndCity(dr.rest);
+            cur.entreprise = oc.org;
+            if(oc.ville && !cur.ville) cur.ville = oc.ville;
+          }
+        }
         continue;
       }
       const sp = splitPdfTitleOrgCity(dr.rest);
@@ -7244,20 +7719,31 @@ function parsePdfExperiences(lines){
       continue;
     }
     const nextLine = idx+1 < lines.length ? lines[idx+1] : '';
-    const nextDr = (nextLine && !/^[•\-\*–—]\s+/.test(nextLine)) ? extractPdfDateRange(nextLine) : null;
-    const isNextStandaloneDate = !!(nextDr && !nextDr.rest);
-    if(!cur || (!isBullet && (isNextStandaloneDate || ((cur.entreprise || cur.description) && / — | \| /.test(line))))){
+    const nextIsBullet = /^[•\-\*–—]\s+/.test(nextLine);
+    const nextDr = (nextLine && !nextIsBullet) ? extractPdfDateRange(nextLine) : null;
+    const line2 = idx+2 < lines.length ? lines[idx+2] : '';
+    const line2Dr = (line2 && !/^[•\-\*–—]\s+/.test(line2) && nextLine && !nextIsBullet && nextLine.length<=85) ? extractPdfDateRange(line2) : null;
+    const startsNewEntryBeforeDateLine = !isBullet && !!cur && !!(cur.dateDebut || cur.description) && (nextDr !== null || (!!cur.description && line2Dr !== null));
+
+    if(!cur || startsNewEntryBeforeDateLine || (!isBullet && !!cur.description && / — | \| /.test(line))){
       const sp = splitPdfTitleOrgCity(line.replace(/^[•\-\*–—]\s*/,''));
       cur = {poste:sp.title, entreprise:sp.org, ville:sp.ville, dateDebut:'', dateFin:'', current:false, description:''};
       results.push(cur);
       continue;
     }
-    if(!isBullet && !cur.entreprise && !cur.description && line.length<=85 && !/\.$/.test(line)){
-      if(line.indexOf(',')>=0){
-        const p = line.split(','); cur.entreprise = p[0].trim(); cur.ville = p.slice(1).join(',').trim();
-      } else if(/ — | - /.test(line)){
-        const p = line.split(/\s+(?:—|-)\s+/); cur.entreprise = p[0].trim(); cur.ville = p.slice(1).join(', ').trim();
-      } else cur.entreprise = line;
+    if(!isBullet && !cur.entreprise && !cur.description && line.length<=95 && !/\.$/.test(line)){
+      if(isLikelyPdfAllCapsOrg(cur.poste) && (PDF_ROLE_OR_DEGREE_START_RE.test(line) || (line !== line.toUpperCase() && line.indexOf(',')<0))){
+        const oc = splitPdfOrgAndCity(cur.poste);
+        cur.entreprise = oc.org;
+        if(oc.ville && !cur.ville) cur.ville = oc.ville;
+        const spRole = splitPdfTitleOrgCity(line);
+        cur.poste = spRole.title;
+        if(spRole.org && !cur.ville) cur.ville = spRole.org;
+      } else {
+        const oc = splitPdfOrgAndCity(line);
+        cur.entreprise = oc.org;
+        if(oc.ville) cur.ville = oc.ville;
+      }
       continue;
     }
     const cleanB = line.replace(/^[•\-\*–—]\s*/,'').trim();
@@ -7271,11 +7757,11 @@ function parsePdfEducation(lines){
   let cur = null;
   for(let idx=0; idx<lines.length; idx++){
     const line = lines[idx];
-    if(line.indexOf('|')>=0 && line.split('|').length>=3){
-      const cells = line.split('|').map(c=>c.trim()).filter(Boolean);
-      if(/^(dipl[oô]me|degree|formation|[eé]tablissement|institution|dates?)$/i.test(cells[0])) continue;
+    const pipeCells = line.indexOf('|')>=0 ? line.split('|').map(c=>c.trim()).filter(Boolean) : [];
+    if(pipeCells.length>=2 && /^(dipl[oô]me|degree|formation|[eé]tablissement|institution|dates?)$/i.test(pipeCells[0]) && /^(dipl[oô]me|degree|formation|[eé]tablissement|institution|dates?|mention)$/i.test(pipeCells[1])) continue;
+    if(pipeCells.length>=4 && pipeCells.some(c=>extractPdfDateRange(c)!==null || PDF_SINGLE_DATE_RE.test(c))){
       let diplome='', etablissement='', dateDebut='', dateFin='', mention='';
-      cells.forEach(cell=>{
+      pipeCells.forEach(cell=>{
         const dr = extractPdfDateRange(cell);
         if(dr){ dateDebut=dr.dateDebut; dateFin=dr.dateFin; }
         else if(PDF_SINGLE_DATE_RE.test(cell)) dateFin = cell;
@@ -7292,9 +7778,14 @@ function parsePdfEducation(lines){
     const isBullet = /^[•\-\*–—]\s+/.test(line);
     const dr = !isBullet ? extractPdfDateRange(line) : null;
     if(dr){
-      if(!dr.rest && cur && !cur.dateDebut){
+      if(cur && !cur.dateDebut && !cur.description){
         cur.dateDebut = dr.dateDebut;
         cur.dateFin = dr.dateFin;
+        if(dr.rest && !cur.etablissement){
+          const oc = splitPdfOrgAndCity(dr.rest);
+          cur.etablissement = oc.org;
+          if(oc.ville && !cur.ville) cur.ville = oc.ville;
+        }
         continue;
       }
       const sp = splitPdfTitleOrgCity(dr.rest);
@@ -7303,16 +7794,18 @@ function parsePdfEducation(lines){
       continue;
     }
     const nextLine = idx+1 < lines.length ? lines[idx+1] : '';
-    const nextDr = (nextLine && !/^[•\-\*–—]\s+/.test(nextLine)) ? extractPdfDateRange(nextLine) : null;
-    const isNextStandaloneDate = !!(nextDr && !nextDr.rest);
-    if(!cur || (!isBullet && (isNextStandaloneDate || ((cur.etablissement || cur.description) && / — | \| /.test(line))))){
+    const nextIsBullet = /^[•\-\*–—]\s+/.test(nextLine);
+    const nextDr = (nextLine && !nextIsBullet) ? extractPdfDateRange(nextLine) : null;
+    const startsNewEntryBeforeDateLine = !isBullet && !!cur && !!(cur.dateDebut || cur.description) && nextDr !== null;
+
+    if(!cur || startsNewEntryBeforeDateLine || (!isBullet && !!(cur.etablissement || cur.description) && / — | \| /.test(line) && PDF_ROLE_OR_DEGREE_START_RE.test(line))){
       const sp = splitPdfTitleOrgCity(line.replace(/^[•\-\*–—]\s*/,''));
       cur = {diplome:sp.title, etablissement:sp.org, ville:sp.ville, dateDebut:'', dateFin:'', specialisation:'', mention:'', description:''};
       results.push(cur);
       continue;
     }
     if(!cur.etablissement && !cur.description && line.length<=110){
-      const parts = line.split(/\s+—\s+|\s*,\s*/);
+      const parts = line.split(/\s+—\s+|\s+\|\s+|\s*,\s*/);
       cur.etablissement = parts[0].trim();
       if(parts.length===2) cur.ville = parts[1].trim();
       else if(parts.length>=3){ cur.specialisation = parts[1].trim(); cur.ville = parts.slice(2).join(', ').trim(); }

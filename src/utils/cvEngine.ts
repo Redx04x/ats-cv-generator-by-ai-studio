@@ -126,11 +126,13 @@ export interface CvData {
       | 'executive'
       | 'corporate'
       | 'academic'
-      | 'ats-minimal';
+      | 'ats-minimal'
+      | 'hybride-compact';
     theme: 'dark' | 'light';
     cvLang: 'fr' | 'en';
     autoFit: boolean;
     schemaVersion: number;
+    hybridColumns?: Record<string, 'left' | 'right'>;
   };
 }
 
@@ -142,6 +144,7 @@ export const ALLOWED_TEMPLATES = [
   'corporate',
   'academic',
   'ats-minimal',
+  'hybride-compact',
 ] as const;
 
 export const CEFR_LEVELS = [
@@ -495,6 +498,16 @@ export function sanitizeCvData(data: unknown): CvData | null {
     if (typeof m.autoFit === 'boolean') {
       out.meta.autoFit = m.autoFit;
     }
+    if (m.hybridColumns && typeof m.hybridColumns === 'object' && !Array.isArray(m.hybridColumns)) {
+      const hc = m.hybridColumns as Record<string, unknown>;
+      const cleanHc: Record<string, 'left' | 'right'> = {};
+      for (const [k, v] of Object.entries(hc)) {
+        if (v === 'left' || v === 'right') {
+          cleanHc[k.slice(0, 60)] = v;
+        }
+      }
+      out.meta.hybridColumns = cleanHc;
+    }
   }
 
   out.sectionOrder = resolveSectionOrder(
@@ -506,6 +519,203 @@ export function sanitizeCvData(data: unknown): CvData | null {
   out.offerText = strVal(d.offerText, 20000);
 
   return out;
+}
+
+export const HYBRID_TOP_SECTION_KEYS = ['experiences', 'education', 'projects', 'activities'] as const;
+
+export function isHybridBottomSectionKey(key: string): boolean {
+  return (
+    key === 'skills' ||
+    key === 'certifications' ||
+    key === 'languages' ||
+    key === 'interests' ||
+    key.startsWith('custom:')
+  );
+}
+
+export function isCvSectionNonEmpty(cv: CvData, key: string): boolean {
+  if (key === 'experiences') {
+    return cv.experiences.some(
+      (e) =>
+        Boolean(e.poste.trim() || e.entreprise.trim() || e.description.trim())
+    );
+  }
+  if (key === 'education') {
+    return cv.education.some(
+      (e) =>
+        Boolean(e.diplome.trim() || e.etablissement.trim() || e.description.trim())
+    );
+  }
+  if (key === 'skills') {
+    return (
+      cv.skills.soft.length > 0 ||
+      cv.skills.tools.length > 0 ||
+      cv.skills.technical.length > 0
+    );
+  }
+  if (key === 'languages') {
+    return cv.languages.some((l) => Boolean(l.langue.trim()));
+  }
+  if (key === 'certifications') {
+    return cv.certifications.some((c) => Boolean(c.nom.trim() || c.organisme.trim()));
+  }
+  if (key === 'projects') {
+    return cv.projects.some(
+      (p) => Boolean(p.nom.trim() || p.realisations.trim() || p.technologies.trim())
+    );
+  }
+  if (key === 'activities') {
+    return cv.activities.some(
+      (a) => Boolean(a.fonction.trim() || a.organisation.trim() || a.description.trim())
+    );
+  }
+  if (key === 'interests') {
+    return cv.interests.length > 0;
+  }
+  if (key.startsWith('custom:')) {
+    const id = key.slice(7);
+    const cs = (cv.customSections || []).find((c) => c.id === id);
+    if (!cs || cs.enabled === false || !cs.title.trim()) return false;
+    if (cs.type === 'paragraph' || cs.type === 'list') {
+      return Boolean(cs.content.trim());
+    }
+    return (cs.items || []).some((it) =>
+      Boolean(it.title.trim() || it.subtitle.trim() || it.description.trim())
+    );
+  }
+  return false;
+}
+
+export function estimateHybridSectionLines(cv: CvData, key: string): number {
+  if (!isCvSectionNonEmpty(cv, key)) return 0;
+  if (key === 'skills') {
+    let lines = 1.5; // header
+    if (cv.skills.soft.length) lines += Math.max(1, Math.ceil(cv.skills.soft.join(', ').length / 42));
+    if (cv.skills.tools.length) lines += Math.max(1, Math.ceil(cv.skills.tools.join(', ').length / 42));
+    if (cv.skills.technical.length) lines += Math.max(1, Math.ceil(cv.skills.technical.join(', ').length / 42));
+    return lines;
+  }
+  if (key === 'certifications') {
+    const valid = cv.certifications.filter((c) => c.nom.trim() || c.organisme.trim());
+    return 1.5 + valid.length * 1.3;
+  }
+  if (key === 'languages') {
+    const valid = cv.languages.filter((l) => l.langue.trim());
+    let lines = 1.5;
+    for (const l of valid) {
+      lines += 1 + (l.description.trim() ? 0.9 : 0);
+    }
+    return lines;
+  }
+  if (key === 'interests') {
+    return 1.5 + Math.max(1, Math.ceil(cv.interests.join(' • ').length / 45));
+  }
+  if (key.startsWith('custom:')) {
+    const id = key.slice(7);
+    const cs = (cv.customSections || []).find((c) => c.id === id);
+    if (!cs) return 0;
+    if (cs.type === 'paragraph' || cs.type === 'list') {
+      const nonEmptyLines = cs.content.split('\n').filter((l) => l.trim()).length;
+      return 1.5 + Math.max(1, nonEmptyLines * 1.2);
+    }
+    return 1.5 + (cs.items || []).length * 2.2;
+  }
+  return 2;
+}
+
+/**
+ * Partitions non-empty CV sections for the "Hybride Compact (2 colonnes en bas)" template:
+ * - Top Zone (100% full width): Experiences, Education (plus Projects/Activities)
+ * - Bottom Zone (50% / 50% 2-column grid): Skills, Certifications, Languages, Interests, and Custom sections.
+ */
+export function partitionHybridSections(cv: CvData): {
+  topKeys: string[];
+  leftKeys: string[];
+  rightKeys: string[];
+  resolvedColumns: Record<string, 'left' | 'right'>;
+} {
+  const order = resolveSectionOrder(cv.meta.mode, cv.sectionOrder, cv.customSections || []);
+  const overrides = cv.meta.hybridColumns || {};
+
+  const topKeys: string[] = [];
+  const bottomCandidates: string[] = [];
+
+  for (const key of order) {
+    if (!isCvSectionNonEmpty(cv, key)) continue;
+    if (isHybridBottomSectionKey(key)) {
+      bottomCandidates.push(key);
+    } else {
+      topKeys.push(key);
+    }
+  }
+
+  // Ensure Experiences and Education always appear in the Top Zone if non-empty
+  const skillsLines = estimateHybridSectionLines(cv, 'skills');
+  const certLines = estimateHybridSectionLines(cv, 'certifications');
+  const langLines = estimateHybridSectionLines(cv, 'languages');
+  const intLines = estimateHybridSectionLines(cv, 'interests');
+
+  // Default balanced split:
+  // Left column: Compétences (or Certifications + Compétences when skills is short and languages+interests is longer)
+  // Right column: Certifications, Langues, Centres d'intérêt
+  const autoCertColumn: 'left' | 'right' =
+    skillsLines > 0 &&
+    certLines > 0 &&
+    skillsLines + certLines <= langLines + intLines
+      ? 'left'
+      : 'right';
+
+  const leftKeys: string[] = [];
+  const rightKeys: string[] = [];
+  const resolvedColumns: Record<string, 'left' | 'right'> = {};
+  let leftWeight = 0;
+  let rightWeight = 0;
+
+  // First pass: assign built-in bottom sections
+  for (const key of bottomCandidates) {
+    if (key.startsWith('custom:')) continue;
+    const w = estimateHybridSectionLines(cv, key);
+    let col: 'left' | 'right';
+    if (overrides[key] === 'left' || overrides[key] === 'right') {
+      col = overrides[key];
+    } else if (key === 'skills') {
+      col = 'left';
+    } else if (key === 'certifications') {
+      col = autoCertColumn;
+    } else {
+      col = 'right';
+    }
+    resolvedColumns[key] = col;
+    if (col === 'left') {
+      leftKeys.push(key);
+      leftWeight += w;
+    } else {
+      rightKeys.push(key);
+      rightWeight += w;
+    }
+  }
+
+  // Second pass: assign custom sections (respecting manual override or balancing into shorter column)
+  for (const key of bottomCandidates) {
+    if (!key.startsWith('custom:')) continue;
+    const w = estimateHybridSectionLines(cv, key);
+    let col: 'left' | 'right';
+    if (overrides[key] === 'left' || overrides[key] === 'right') {
+      col = overrides[key];
+    } else {
+      col = leftWeight <= rightWeight ? 'left' : 'right';
+    }
+    resolvedColumns[key] = col;
+    if (col === 'left') {
+      leftKeys.push(key);
+      leftWeight += w;
+    } else {
+      rightKeys.push(key);
+      rightWeight += w;
+    }
+  }
+
+  return { topKeys, leftKeys, rightKeys, resolvedColumns };
 }
 
 /* ---------- CV Version Comparison Engine ---------- */
@@ -858,37 +1068,59 @@ export function reconstructReadingOrderFromItems(
 
   for (const p of sortedPages) {
     const pItems = byPage.get(p)!;
-    // Detect if page has a two-column split below header (y > 110)
-    const bodyItems = pItems.filter((it) => it.y > 110);
     const midX = pageWidth * 0.46;
     const gutterMin = pageWidth * 0.36;
     const gutterMax = pageWidth * 0.54;
 
+    // Determine dynamic header cutoff before the first recognized section heading
+    let firstHeadingY = Infinity;
+    for (const it of pItems) {
+      const h = classifyHeading(it.str);
+      if (h.type && h.type !== 'custom') {
+        if (it.y < firstHeadingY) firstHeadingY = it.y;
+      }
+    }
+    const headerCutoffY =
+      firstHeadingY !== Infinity && firstHeadingY > 25
+        ? Math.max(90, firstHeadingY - 6)
+        : 110;
+
+    const bodyItems = pItems.filter((it) => it.y > headerCutoffY);
+
     let leftCount = 0;
     let rightCount = 0;
     let crossingGutter = 0;
+    let leftHeadings = 0;
+    let rightHeadings = 0;
 
     for (const it of bodyItems) {
       const w = it.w || it.str.length * 4.5;
       const endX = it.x + w;
+      const isHeading = classifyHeading(it.str).type !== null;
       if (it.x < gutterMin && endX > gutterMax) {
         crossingGutter++;
       } else if (it.x < midX) {
         leftCount++;
+        if (isHeading) leftHeadings++;
       } else if (it.x >= midX) {
         rightCount++;
+        if (isHeading) rightHeadings++;
       }
     }
 
+    // Only treat as a two-column layout if BOTH columns contain recognized section headings.
+    // This prevents single-column CVs with right-aligned dates from being split into two columns.
     const isTwoColumn =
       bodyItems.length >= 6 &&
       leftCount >= 3 &&
       rightCount >= 3 &&
+      leftHeadings >= 1 &&
+      rightHeadings >= 1 &&
       crossingGutter <= Math.floor(bodyItems.length * 0.15);
 
     if (isTwoColumn) {
       twoColPages++;
-      const headerItems = pItems.filter((it) => it.y <= 110);
+      const headerItems = pItems.filter((it) => it.y <= headerCutoffY);
       const leftCol = bodyItems.filter((it) => it.x < midX);
       const rightCol = bodyItems.filter((it) => it.x >= midX);
 
@@ -925,14 +1157,16 @@ function groupIntoLines(items: PdfPositionedTextItem[]): {
   tableRows: number;
 } {
   if (!items.length) return { lines: [], tableRows: 0 };
-  const sorted = [...items].sort((a, b) =>
-    Math.abs(a.y - b.y) <= 4 ? a.x - b.x : a.y - b.y
+  // Strict transitive sort by vertical coordinate (top-down y ascending / PDF Y descending), then X ascending
+  const sortedByY = [...items].sort((a, b) =>
+    a.y !== b.y ? a.y - b.y : a.x - b.x
   );
 
+  // Cluster items sharing the same Y coordinate within ±4px tolerance
   const rowGroups: PdfPositionedTextItem[][] = [];
-  for (const it of sorted) {
+  for (const it of sortedByY) {
     const lastGroup = rowGroups[rowGroups.length - 1];
-    if (lastGroup && Math.abs(lastGroup[0].y - it.y) <= 4.5) {
+    if (lastGroup && Math.abs(lastGroup[0].y - it.y) <= 4) {
       lastGroup.push(it);
     } else {
       rowGroups.push([it]);
@@ -942,21 +1176,10 @@ function groupIntoLines(items: PdfPositionedTextItem[]): {
   let tableRows = 0;
   const lines: string[] = [];
   for (const group of rowGroups) {
+    // Sort items on the same line strictly by X coordinate ascending
     group.sort((a, b) => a.x - b.x);
-    if (group.length >= 3) {
-      // Check if distinct columns (table row)
-      let distinctCols = 1;
-      for (let i = 1; i < group.length; i++) {
-        const prev = group[i - 1];
-        const prevEnd = prev.x + (prev.w || prev.str.length * 4.5);
-        if (group[i].x - prevEnd > 24) distinctCols++;
-      }
-      if (distinctCols >= 3) {
-        tableRows++;
-        lines.push(group.map((g) => g.str).join(' | '));
-        continue;
-      }
-    }
+
+    let distinctCols = 1;
     let lineStr = '';
     for (let i = 0; i < group.length; i++) {
       if (i === 0) {
@@ -965,8 +1188,18 @@ function groupIntoLines(items: PdfPositionedTextItem[]): {
         const prev = group[i - 1];
         const prevEnd = prev.x + (prev.w || prev.str.length * 4.5);
         const gap = group[i].x - prevEnd;
-        lineStr += (gap > 28 ? ' — ' : ' ') + group[i].str;
+        const hasExistingSep =
+          /[|•·—–-]$/.test(prev.str.trim()) || /^[|•·—–-]/.test(group[i].str.trim());
+        if (gap > 16 && !hasExistingSep) {
+          distinctCols++;
+          lineStr += ' | ' + group[i].str;
+        } else {
+          lineStr += ' ' + group[i].str;
+        }
       }
+    }
+    if (distinctCols >= 3) {
+      tableRows++;
     }
     lines.push(lineStr.trim());
   }
@@ -1025,18 +1258,25 @@ function classifyHeading(line: string): {
 } {
   const trimmed = line.trim();
   if (!trimmed || trimmed.length > 68) return { type: null, rawTitle: '' };
-  // Avoid matching sentences or bullet points or lines with dates/emails
+  // Never match bullet points, emails, years/dates, or multi-column merged lines
   if (/^[•\-\*–—]/.test(trimmed)) return { type: null, rawTitle: '' };
   if (/@/.test(trimmed) || /\b(19|20)\d{2}\b/.test(trimmed)) {
     return { type: null, rawTitle: '' };
   }
-  if (trimmed.includes('|') && trimmed.split('|').length >= 3) {
-    return { type: null, rawTitle: '' };
+  if (trimmed.includes('|')) {
+    const nonEmptyCols = trimmed
+      .split('|')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (nonEmptyCols.length >= 2) {
+      return { type: null, rawTitle: '' };
+    }
   }
 
   const clean = normHeading(trimmed.replace(/:$/, ''));
   if (!clean || clean.length < 3) return { type: null, rawTitle: '' };
 
+  // Strict whitelist of standard French & English CV section headings
   const exactMap: Record<
     string,
     | 'summary'
@@ -1056,8 +1296,10 @@ function classifyHeading(line: string): {
     resume: 'summary',
     'resume professionnel': 'summary',
     'a propos': 'summary',
+    'a propos de moi': 'summary',
     objectif: 'summary',
     'objectif professionnel': 'summary',
+    synthese: 'summary',
     profile: 'summary',
     'professional profile': 'summary',
     summary: 'summary',
@@ -1087,6 +1329,7 @@ function classifyHeading(line: string): {
     diplomes: 'education',
     'diplomes et formations': 'education',
     etudes: 'education',
+    scolarite: 'education',
     'parcours academique': 'education',
     'academic background': 'education',
     qualifications: 'education',
@@ -1095,9 +1338,11 @@ function classifyHeading(line: string): {
     'competences cles': 'skills',
     'competences techniques': 'skills',
     'competences professionnelles': 'skills',
+    'competences techniques et fonctionnelles': 'skills',
     'savoir faire': 'skills',
     skills: 'skills',
     'technical skills': 'skills',
+    'hard skills': 'skills',
     'core competencies': 'skills',
     'key skills': 'skills',
     expertise: 'skills',
@@ -1107,12 +1352,15 @@ function classifyHeading(line: string): {
     'outils & logiciels': 'tools',
     'outils et logiciels': 'tools',
     'outils informatiques': 'tools',
+    'stack technique': 'tools',
     technologies: 'tools',
     tools: 'tools',
     'tools & software': 'tools',
     software: 'tools',
 
     qualites: 'qualities',
+    'qualites personnelles': 'qualities',
+    atouts: 'qualities',
     'savoir etre': 'qualities',
     'soft skills': 'qualities',
     strengths: 'qualities',
@@ -1125,6 +1373,7 @@ function classifyHeading(line: string): {
     certification: 'certifications',
     certificats: 'certifications',
     'certifications & formations': 'certifications',
+    'formations & certifications': 'certifications',
     'licenses & certifications': 'certifications',
     'certifications and licenses': 'certifications',
 
@@ -1132,9 +1381,11 @@ function classifyHeading(line: string): {
     'projets academiques': 'projects',
     'projets personnels': 'projects',
     'projets & realisations': 'projects',
+    realisations: 'projects',
     projects: 'projects',
     'key projects': 'projects',
     'academic projects': 'projects',
+    'personal projects': 'projects',
 
     activites: 'activities',
     'activites & engagement associatif': 'activities',
@@ -1150,6 +1401,8 @@ function classifyHeading(line: string): {
 
     "centres d'interet": 'interests',
     'centres d interet': 'interests',
+    "centres d'interets": 'interests',
+    'centres d interets': 'interests',
     interets: 'interests',
     loisirs: 'interests',
     hobbies: 'interests',
@@ -1161,7 +1414,7 @@ function classifyHeading(line: string): {
     return { type: exactMap[clean], rawTitle: trimmed.replace(/:$/, '').trim() };
   }
 
-  // Custom section detection for explicit uppercase or numbered headings
+  // Explicit custom section whitelist only (never classify arbitrary ALL-CAPS or short lines as sections)
   const customPatterns = [
     'publications',
     'publications & conferences',
@@ -1185,22 +1438,6 @@ function classifyHeading(line: string): {
     'affiliations',
   ];
   if (customPatterns.includes(clean)) {
-    return {
-      type: 'custom',
-      rawTitle: trimmed.replace(/^[\d]+[\.\)\-\s]+/, '').replace(/:$/, '').trim(),
-    };
-  }
-
-  // Also detect ALL-CAPS standalone short headers (2 to 45 chars, no lowercase letters) as custom sections if they appear after the header block
-  const lettersOnly = trimmed.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g, '');
-  if (
-    lettersOnly.length >= 4 &&
-    trimmed.length <= 42 &&
-    trimmed === trimmed.toUpperCase() &&
-    !/\d{3,}/.test(trimmed) &&
-    !trimmed.includes('@') &&
-    trimmed.split(/\s+/).length <= 5
-  ) {
     return {
       type: 'custom',
       rawTitle: trimmed.replace(/^[\d]+[\.\)\-\s]+/, '').replace(/:$/, '').trim(),
@@ -1289,8 +1526,11 @@ function extractDateRangeFromLine(line: string): {
     const d2 = m[2].trim();
     const isCur = new RegExp(`^${CURRENT_TOKEN}$`, 'i').test(d2);
     const rest = (line.slice(0, m.index) + ' ' + line.slice(m.index + m[0].length))
+      .replace(/\(\s*\)|\[\s*\]/g, '')
+      .replace(/\s*\|\s*\|\s*/g, ' | ')
       .replace(/\s*[|—–·•]\s*$/, '')
       .replace(/^\s*[|—–·•]\s*/, '')
+      .replace(/\s+/g, ' ')
       .trim();
     return {
       dateDebut: d1,
@@ -1366,7 +1606,8 @@ export function parseExtractedCvText(
   const uncertainFields: ExtractionFieldConfidence[] = [];
   const warnings: string[] = [];
 
-  // 1. Segment lines into header block + sections
+  // 1. Segment lines into header block + whitelisted sections.
+  // All lines appearing before the first recognized core section heading are treated strictly as Header / Contact.
   interface RawSectionBlock {
     type:
       | 'header'
@@ -1392,8 +1633,8 @@ export function parseExtractedCvText(
   for (let i = 0; i < rawLines.length; i++) {
     const line = rawLines[i];
     const h = classifyHeading(line);
-    // Avoid classifying the very first line (candidate name) as a custom section
-    if (h.type && (i > 0 || h.type !== 'custom')) {
+    // Only transition out of the header block when a recognized whitelisted section heading appears
+    if (h.type && (seenFirstSection || h.type !== 'custom')) {
       seenFirstSection = true;
       blocks.push({ type: h.type, title: h.rawTitle, lines: [] });
     } else {
@@ -1485,43 +1726,57 @@ export function parseExtractedCvText(
     cv.optionalEnabled.mobilite = true;
   }
 
-  // Parse Name, Job Title, and City from header lines
+  // Parse Name, Job Title, and City from header lines (supporting same-line ' | ' merged items)
   const remainingHeaderLines: string[] = [];
-  for (const hLine of headerLines) {
-    // Check if line contains mostly contact tokens
-    const hasContact =
-      (cv.personal.email && hLine.toLowerCase().includes(cv.personal.email)) ||
-      (cv.personal.telephone && hLine.includes(cv.personal.telephone)) ||
-      /linkedin\.com|github\.com/i.test(hLine);
+  const pushCleanHeaderLine = (rawSeg: string) => {
+    const cleaned = rawSeg
+      .replace(/^(curriculum\s+vitae|cv)\s*[:\-–—]?\s*/i, '')
+      .trim();
+    if (cleaned) remainingHeaderLines.push(cleaned);
+  };
 
-    if (hasContact) {
-      // Split by •, |, ·, — to find city or mobility
-      const segments = hLine.split(/\s*[•·|]\s*|\s+—\s+/);
-      for (const seg of segments) {
-        const s = seg.trim();
-        if (!s) continue;
-        if (s.includes('@')) continue;
-        if (cv.personal.telephone && s.includes(cv.personal.telephone)) continue;
-        if (/linkedin\.com|github\.com/i.test(s)) continue;
-        if (/permis|licen[cs]e/i.test(s)) continue;
-        if (/mobilit[eé]|relocate/i.test(s)) continue;
-        if (cv.personal.portfolio && s.includes(cv.personal.portfolio)) continue;
+  for (const hLine of headerLines) {
+    const segments = hLine.split(/\s*[•·|]\s*|\s+—\s+/).map((s) => s.trim()).filter(Boolean);
+    const nonContactSegments: string[] = [];
+    let hadContactToken = false;
+
+    for (const s of segments) {
+      const isEmail = s.includes('@') || (cv.personal.email && s.toLowerCase().includes(cv.personal.email));
+      const isPhone = !!(cv.personal.telephone && s.includes(cv.personal.telephone));
+      const isLink = /linkedin\.com|github\.com/i.test(s) || !!(cv.personal.portfolio && s.includes(cv.personal.portfolio));
+      const isPermisOrMob = /permis|licen[cs]e|mobilit[eé]|relocate/i.test(s);
+
+      if (isEmail || isPhone || isLink || isPermisOrMob) {
+        hadContactToken = true;
+        continue;
+      }
+      nonContactSegments.push(s);
+    }
+
+    if (hadContactToken) {
+      for (const s of nonContactSegments) {
         if (!cv.personal.ville && s.length >= 2 && s.length <= 48 && /[A-Za-zÀ-ÖØ-öø-ÿ]/.test(s)) {
           cv.personal.ville = s;
           fieldConfidences['personal.ville'] = 'high';
+        } else {
+          pushCleanHeaderLine(s);
         }
       }
+    } else if (segments.length >= 2 && hLine.includes(' | ')) {
+      for (const s of segments) {
+        pushCleanHeaderLine(s);
+      }
     } else {
-      remainingHeaderLines.push(hLine);
+      pushCleanHeaderLine(hLine);
     }
   }
 
-  // Extract name from first clean header line
+  // Extract name from first clean header line (or first two lines if first name and last name are on separate lines)
   if (remainingHeaderLines.length > 0) {
-    const firstLine = remainingHeaderLines[0]
-      .replace(/^(curriculum\s+vitae|cv)\s*[:\-–—]?\s*/i, '')
-      .trim();
+    const firstLine = remainingHeaderLines[0];
     const nameTokens = firstLine.split(/\s+/).filter(Boolean);
+    let headerStartIdx = 1;
+
     if (
       nameTokens.length >= 2 &&
       nameTokens.length <= 5 &&
@@ -1540,28 +1795,44 @@ export function parseExtractedCvText(
       }
       fieldConfidences['personal.name'] = 'high';
     } else if (nameTokens.length === 1 && !/\d/.test(firstLine)) {
-      cv.personal.prenom = nameTokens[0];
-      fieldConfidences['personal.name'] = 'medium';
-      uncertainFields.push({
-        field: 'personal.nom',
-        label: uiLang === 'en' ? 'Full name' : 'Nom complet',
-        confidence: 'medium',
-        reason:
-          uiLang === 'en'
-            ? 'Only a single name token was detected; verify first and last name'
-            : 'Un seul élément de nom a été détecté ; vérifiez le prénom et le nom',
-      });
+      const secondLine = remainingHeaderLines.length > 1 ? remainingHeaderLines[1].trim() : '';
+      const secondTokens = secondLine.split(/\s+/).filter(Boolean);
+      if (
+        secondLine &&
+        secondTokens.length >= 1 &&
+        secondTokens.length <= 2 &&
+        !/\d|,/.test(secondLine) &&
+        secondLine.length <= 35 &&
+        !ROLE_OR_DEGREE_START_RE.test(secondLine)
+      ) {
+        cv.personal.prenom = nameTokens[0];
+        cv.personal.nom = secondLine;
+        fieldConfidences['personal.name'] = 'high';
+        headerStartIdx = 2;
+      } else {
+        cv.personal.prenom = nameTokens[0];
+        fieldConfidences['personal.name'] = 'medium';
+        uncertainFields.push({
+          field: 'personal.nom',
+          label: uiLang === 'en' ? 'Full name' : 'Nom complet',
+          confidence: 'medium',
+          reason:
+            uiLang === 'en'
+              ? 'Only a single name token was detected; verify first and last name'
+              : 'Un seul élément de nom a été détecté ; vérifiez le prénom et le nom',
+        });
+      }
     }
 
-    // Second line in header is typically Job Title (or City if short location)
-    for (let idx = 1; idx < remainingHeaderLines.length; idx++) {
+    // Subsequent lines in header are typically Job Title, City, or Summary
+    for (let idx = headerStartIdx; idx < remainingHeaderLines.length; idx++) {
       const cand = remainingHeaderLines[idx].trim();
       if (!cand) continue;
       // Check if it looks like a city ("Lyon, France", "75001 Paris", "London, UK")
       if (
         !cv.personal.ville &&
         (/^\d{5}\s+[A-Za-zÀ-ÖØ-öø-ÿ -]+$/.test(cand) ||
-          /^[A-Za-zÀ-ÖØ-öø-ÿ -]+,\s*(France|UK|Belgique|Suisse|Canada|USA|Germany| Maroc|Tunisie)$/i.test(
+          /^[A-Za-zÀ-ÖØ-öø-ÿ -]+,\s*(France|UK|Belgique|Suisse|Canada|USA|Germany|Maroc|Tunisie|Espagne|Italie|Luxembourg)$/i.test(
             cand
           ))
       ) {
@@ -1572,7 +1843,10 @@ export function parseExtractedCvText(
       if (!cv.personal.jobTitle && cand.length <= 95) {
         cv.personal.jobTitle = cand;
         fieldConfidences['personal.jobTitle'] = 'high';
-      } else if (! seenFirstSection && cand.length > 95 && !cv.summary) {
+      } else if (!cv.personal.ville && cand.length <= 45 && !/\d{2,}/.test(cand) && /,/.test(cand)) {
+        cv.personal.ville = cand;
+        fieldConfidences['personal.ville'] = 'medium';
+      } else if (cand.length > 95 && !cv.summary) {
         cv.summary = cand;
       }
     }
@@ -1776,20 +2050,64 @@ export function parseExtractedCvText(
   };
 }
 
+const ROLE_OR_DEGREE_START_RE =
+  /^(ing[eé]nieur|d[eé]veloppeur|d[eé]veloppeuse|chef(?:fe)?|responsable|directeur|directrice|consultant|consultante|manager|lead|senior|junior|architecte|analyste|stagiaire|alternant|alternante|charg[eé]e?|technicien|technicienne|assistant|assistante|coordinateur|coordinatrice|contr[oô]leur|contr[oô]leuse|auditeur|auditrice|comptable|designer|product|project|data|software|full[\s-]?stack|front[\s-]?end|back[\s-]?end|devops|cloud|sre|cto|ceo|cfo|coo|vp|head|specialist|engineer|developer|director|intern|associate|master|licence|bachelor|doctorat|phd|dipl[oô]me|bts|dut|but|mba|m1|m2|l1|l2|l3|bac|classe\s+pr[eé]pa)\b/i;
+
+function isLikelyAllCapsOrg(s: string): boolean {
+  const t = String(s || '').trim();
+  const letters = t.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g, '');
+  if (letters.length < 2) return false;
+  return t === t.toUpperCase() && !ROLE_OR_DEGREE_START_RE.test(t);
+}
+
+function splitOrgAndCity(rawOrg: string): { org: string; ville: string } {
+  const s = String(rawOrg || '').trim();
+  if (!s) return { org: '', ville: '' };
+  if (s.includes(' | ')) {
+    const p = s.split(/\s+\|\s+/);
+    return { org: p[0].trim(), ville: p.slice(1).join(', ').trim() };
+  }
+  if (s.includes(',')) {
+    const p = s.split(',');
+    return { org: p[0].trim(), ville: p.slice(1).join(',').trim() };
+  }
+  if (s.includes(' — ') || s.includes(' - ')) {
+    const p = s.split(/\s+(?:—|-)\s+/);
+    return { org: p[0].trim(), ville: p.slice(1).join(', ').trim() };
+  }
+  return { org: s, ville: '' };
+}
+
 function splitTitleOrgCity(raw: string): { title: string; org: string; ville: string } {
   let title = String(raw || '').trim();
   let org = '';
   let ville = '';
-  if (title.includes(' — ') || title.includes(' - ') || title.includes(' | ')) {
-    const parts = title.split(/\s+(?:—|-|\|)\s+/);
-    title = parts[0].trim();
-    const restOrg = parts.slice(1).join(' — ').trim();
-    if (restOrg.includes(',')) {
-      const cp = restOrg.split(',');
-      org = cp[0].trim();
-      ville = cp.slice(1).join(',').trim();
-    } else {
-      org = restOrg;
+  if (title.includes(' | ') || title.includes(' — ') || title.includes(' - ')) {
+    const parts = title
+      .split(/\s+(?:\||—|-)\s+/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (parts.length >= 3) {
+      if (isLikelyAllCapsOrg(parts[0]) && ROLE_OR_DEGREE_START_RE.test(parts[1])) {
+        org = parts[0];
+        title = parts[1];
+      } else {
+        title = parts[0];
+        org = parts[1];
+      }
+      ville = parts.slice(2).join(', ');
+    } else if (parts.length === 2) {
+      if (isLikelyAllCapsOrg(parts[0]) && (ROLE_OR_DEGREE_START_RE.test(parts[1]) || parts[1] !== parts[1].toUpperCase())) {
+        const oc = splitOrgAndCity(parts[0]);
+        org = oc.org;
+        ville = oc.ville;
+        title = parts[1];
+      } else {
+        title = parts[0];
+        const oc = splitOrgAndCity(parts[1]);
+        org = oc.org;
+        ville = oc.ville;
+      }
     }
   }
   return { title, org, ville };
@@ -1801,14 +2119,21 @@ function parseExperiencesSection(lines: string[]): CvData['experiences'] {
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+    const pipeCells = line.includes('|')
+      ? line.split('|').map((c) => c.trim()).filter(Boolean)
+      : [];
 
-    // Check table row format: Poste | Entreprise | Dates | Description
-    if (line.includes('|') && line.split('|').length >= 3) {
-      const cells = line.split('|').map((c) => c.trim()).filter(Boolean);
-      // Skip table header row
-      if (/^(poste|role|position|title|entreprise|company|dates?)$/i.test(cells[0])) {
-        continue;
-      }
+    // Skip explicit table header row
+    if (
+      pipeCells.length >= 2 &&
+      /^(poste|role|position|title|entreprise|company|dates?)$/i.test(pipeCells[0]) &&
+      /^(poste|role|position|title|entreprise|company|dates?|missions?|description)$/i.test(pipeCells[1])
+    ) {
+      continue;
+    }
+
+    // 4+ column table row format: Poste | Entreprise | Dates | Description
+    if (pipeCells.length >= 4 && pipeCells.some((c) => extractDateRangeFromLine(c) !== null)) {
       let poste = '';
       let entreprise = '';
       let dateDebut = '';
@@ -1816,13 +2141,13 @@ function parseExperiencesSection(lines: string[]): CvData['experiences'] {
       let isCur = false;
       const descParts: string[] = [];
 
-      for (const cell of cells) {
-        const dr = extractDateRangeFromLine(cell);
-        if (dr) {
-          dateDebut = dr.dateDebut;
-          dateFin = dr.dateFin;
-          isCur = dr.current;
-          if (dr.rest && !poste) poste = dr.rest;
+      for (const cell of pipeCells) {
+        const drCell = extractDateRangeFromLine(cell);
+        if (drCell) {
+          dateDebut = drCell.dateDebut;
+          dateFin = drCell.dateFin;
+          isCur = drCell.current;
+          if (drCell.rest && !poste) poste = drCell.rest;
         } else if (!poste) {
           poste = cell;
         } else if (!entreprise) {
@@ -1832,7 +2157,7 @@ function parseExperiencesSection(lines: string[]): CvData['experiences'] {
         }
       }
       if (poste || entreprise) {
-        results.push({
+        current = {
           poste,
           entreprise,
           ville: '',
@@ -1840,8 +2165,8 @@ function parseExperiencesSection(lines: string[]): CvData['experiences'] {
           dateFin,
           current: isCur,
           description: descParts.join('\n'),
-        });
-        current = results[results.length - 1];
+        };
+        results.push(current);
         continue;
       }
     }
@@ -1850,12 +2175,33 @@ function parseExperiencesSection(lines: string[]): CvData['experiences'] {
     const dr = !isBullet ? extractDateRangeFromLine(line) : null;
 
     if (dr) {
-      if (!dr.rest && current && !current.dateDebut) {
+      // If current entry was opened on the immediately preceding line without a date or description,
+      // merge this date (and any attached company/role text) into the current entry
+      if (current && !current.dateDebut && !current.description) {
         current.dateDebut = dr.dateDebut;
         current.dateFin = dr.dateFin;
         current.current = dr.current;
+        if (dr.rest) {
+          if (
+            !current.entreprise &&
+            isLikelyAllCapsOrg(current.poste) &&
+            (ROLE_OR_DEGREE_START_RE.test(dr.rest) || dr.rest !== dr.rest.toUpperCase())
+          ) {
+            const oc = splitOrgAndCity(current.poste);
+            current.entreprise = oc.org;
+            if (oc.ville && !current.ville) current.ville = oc.ville;
+            const spRest = splitTitleOrgCity(dr.rest);
+            current.poste = spRest.title;
+            if (spRest.ville && !current.ville) current.ville = spRest.ville;
+          } else if (!current.entreprise) {
+            const oc = splitOrgAndCity(dr.rest);
+            current.entreprise = oc.org;
+            if (oc.ville && !current.ville) current.ville = oc.ville;
+          }
+        }
         continue;
       }
+
       // Starting a new experience entry
       const sp = splitTitleOrgCity(dr.rest);
       current = {
@@ -1872,18 +2218,26 @@ function parseExperiencesSection(lines: string[]): CvData['experiences'] {
     }
 
     const nextLine = i + 1 < lines.length ? lines[i + 1] : '';
-    const nextDr =
-      nextLine && !/^[•\-\*–—]\s+/.test(nextLine)
-        ? extractDateRangeFromLine(nextLine)
+    const nextIsBullet = /^[•\-\*–—]\s+/.test(nextLine);
+    const nextDr = nextLine && !nextIsBullet ? extractDateRangeFromLine(nextLine) : null;
+    const line2 = i + 2 < lines.length ? lines[i + 2] : '';
+    const line2Dr =
+      line2 && !/^[•\-\*–—]\s+/.test(line2) && nextLine && !nextIsBullet && nextLine.length <= 85
+        ? extractDateRangeFromLine(line2)
         : null;
-    const isNextStandaloneDate = !!(nextDr && !nextDr.rest);
+
+    const startsNewEntryBeforeDateLine =
+      !isBullet &&
+      !!current &&
+      !!(current.dateDebut || current.description) &&
+      (nextDr !== null || (!!current.description && line2Dr !== null));
 
     if (
       !current ||
+      startsNewEntryBeforeDateLine ||
       (!isBullet &&
-        (isNextStandaloneDate ||
-          ((current.entreprise || current.description) &&
-            (line.includes(' — ') || line.includes(' | ')))))
+        !!current.description &&
+        (line.includes(' — ') || line.includes(' | ')))
     ) {
       const sp = splitTitleOrgCity(line.replace(/^[•\-\*–—]\s*/, ''));
       current = {
@@ -1899,24 +2253,28 @@ function parseExperiencesSection(lines: string[]): CvData['experiences'] {
       continue;
     }
 
-    // Check if this line is the company/city subtitle right after the title+date line
+    // Check if this line is the company/city (or role title if company was on line 1) right after the first entry line
     if (
       !isBullet &&
       !current.entreprise &&
       !current.description &&
-      line.length <= 85 &&
+      line.length <= 95 &&
       !line.endsWith('.')
     ) {
-      if (line.includes(',')) {
-        const parts = line.split(',');
-        current.entreprise = parts[0].trim();
-        current.ville = parts.slice(1).join(',').trim();
-      } else if (line.includes(' — ') || line.includes(' - ')) {
-        const parts = line.split(/\s+(?:—|-)\s+/);
-        current.entreprise = parts[0].trim();
-        current.ville = parts.slice(1).join(', ').trim();
+      if (
+        isLikelyAllCapsOrg(current.poste) &&
+        (ROLE_OR_DEGREE_START_RE.test(line) || (line !== line.toUpperCase() && !line.includes(',')))
+      ) {
+        const oc = splitOrgAndCity(current.poste);
+        current.entreprise = oc.org;
+        if (oc.ville && !current.ville) current.ville = oc.ville;
+        const spRole = splitTitleOrgCity(line);
+        current.poste = spRole.title;
+        if (spRole.org && !current.ville) current.ville = spRole.org;
       } else {
-        current.entreprise = line;
+        const oc = splitOrgAndCity(line);
+        current.entreprise = oc.org;
+        if (oc.ville) current.ville = oc.ville;
       }
       continue;
     }
@@ -1936,22 +2294,33 @@ function parseEducationSection(lines: string[]): CvData['education'] {
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    // Check table row format: Diplôme | Établissement | Dates | Mention
-    if (line.includes('|') && line.split('|').length >= 3) {
-      const cells = line.split('|').map((c) => c.trim()).filter(Boolean);
-      if (/^(dipl[oô]me|degree|formation|[eé]tablissement|institution|dates?)$/i.test(cells[0])) {
-        continue;
-      }
+    const pipeCells = line.includes('|')
+      ? line.split('|').map((c) => c.trim()).filter(Boolean)
+      : [];
+
+    if (
+      pipeCells.length >= 2 &&
+      /^(dipl[oô]me|degree|formation|[eé]tablissement|institution|dates?)$/i.test(pipeCells[0]) &&
+      /^(dipl[oô]me|degree|formation|[eé]tablissement|institution|dates?|mention)$/i.test(pipeCells[1])
+    ) {
+      continue;
+    }
+
+    // 4+ column table row format: Diplôme | Établissement | Dates | Mention
+    if (
+      pipeCells.length >= 4 &&
+      pipeCells.some((c) => extractDateRangeFromLine(c) !== null || SINGLE_DATE_REGEX.test(c))
+    ) {
       let diplome = '';
       let etablissement = '';
       let dateDebut = '';
       let dateFin = '';
       let mention = '';
-      for (const cell of cells) {
-        const dr = extractDateRangeFromLine(cell);
-        if (dr) {
-          dateDebut = dr.dateDebut;
-          dateFin = dr.dateFin;
+      for (const cell of pipeCells) {
+        const drCell = extractDateRangeFromLine(cell);
+        if (drCell) {
+          dateDebut = drCell.dateDebut;
+          dateFin = drCell.dateFin;
         } else if (SINGLE_DATE_REGEX.test(cell)) {
           dateFin = cell;
         } else if (!diplome) {
@@ -1963,7 +2332,7 @@ function parseEducationSection(lines: string[]): CvData['education'] {
         }
       }
       if (diplome || etablissement) {
-        results.push({
+        current = {
           diplome,
           etablissement,
           ville: '',
@@ -1972,8 +2341,8 @@ function parseEducationSection(lines: string[]): CvData['education'] {
           specialisation: '',
           mention,
           description: '',
-        });
-        current = results[results.length - 1];
+        };
+        results.push(current);
         continue;
       }
     }
@@ -1982,9 +2351,14 @@ function parseEducationSection(lines: string[]): CvData['education'] {
     const dr = !isBullet ? extractDateRangeFromLine(line) : null;
 
     if (dr) {
-      if (!dr.rest && current && !current.dateDebut) {
+      if (current && !current.dateDebut && !current.description) {
         current.dateDebut = dr.dateDebut;
         current.dateFin = dr.dateFin;
+        if (dr.rest && !current.etablissement) {
+          const oc = splitOrgAndCity(dr.rest);
+          current.etablissement = oc.org;
+          if (oc.ville && !current.ville) current.ville = oc.ville;
+        }
         continue;
       }
       const sp = splitTitleOrgCity(dr.rest);
@@ -2003,18 +2377,22 @@ function parseEducationSection(lines: string[]): CvData['education'] {
     }
 
     const nextLine = i + 1 < lines.length ? lines[i + 1] : '';
-    const nextDr =
-      nextLine && !/^[•\-\*–—]\s+/.test(nextLine)
-        ? extractDateRangeFromLine(nextLine)
-        : null;
-    const isNextStandaloneDate = !!(nextDr && !nextDr.rest);
+    const nextIsBullet = /^[•\-\*–—]\s+/.test(nextLine);
+    const nextDr = nextLine && !nextIsBullet ? extractDateRangeFromLine(nextLine) : null;
+
+    const startsNewEntryBeforeDateLine =
+      !isBullet &&
+      !!current &&
+      !!(current.dateDebut || current.description) &&
+      nextDr !== null;
 
     if (
       !current ||
+      startsNewEntryBeforeDateLine ||
       (!isBullet &&
-        (isNextStandaloneDate ||
-          ((current.etablissement || current.description) &&
-            (line.includes(' — ') || line.includes(' | ')))))
+        !!(current.etablissement || current.description) &&
+        (line.includes(' — ') || line.includes(' | ')) &&
+        ROLE_OR_DEGREE_START_RE.test(line))
     ) {
       const sp = splitTitleOrgCity(line.replace(/^[•\-\*–—]\s*/, ''));
       current = {
@@ -2032,7 +2410,7 @@ function parseEducationSection(lines: string[]): CvData['education'] {
     }
 
     if (!current.etablissement && !current.description && line.length <= 110) {
-      const parts = line.split(/\s+—\s+|\s*,\s*/);
+      const parts = line.split(/\s+—\s+|\s+\|\s+|\s*,\s*/);
       current.etablissement = parts[0].trim();
       if (parts.length === 2) {
         current.ville = parts[1].trim();

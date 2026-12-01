@@ -8,6 +8,7 @@ import {
   DEFAULT_PRO_ORDER,
   reconstructReadingOrderFromItems,
   parseExtractedCvText,
+  partitionHybridSections,
 } from './cvEngine';
 
 test('backward compatibility: sanitizes legacy v1/v2 CV data without losing fields', () => {
@@ -376,5 +377,169 @@ trailer << /Size 5 /Root 1 0 R >>
   assert.equal(parsed.cv.experiences[0].poste, 'Développeur Full-Stack');
   assert.equal(parsed.cv.experiences[0].current, true);
 });
+
+test('Regression 1 & 2: multi-line ALL-CAPS header stays in top personal block (never dumped into bottom custom section) and ALL-CAPS company names with right-aligned dates (±4px) stay grouped in their entries', () => {
+  // Simulate pdf.js positioned items for a single-column CV where:
+  // - Header has separate lines for first/last name, ALL-CAPS job title, and contact items at y < 140
+  // - Experience has ALL-CAPS company names (BNP PARIBAS, CAPGEMINI CLOUD, THALES GROUP) and right-aligned dates within ±3px Y tolerance
+  const items = [
+    // Pre-section Header lines
+    { str: 'CURRICULUM VITAE', x: 45, y: 32, w: 120, page: 1 },
+    { str: 'JEAN-BAPTISTE MOREAU', x: 45, y: 54, w: 200, page: 1 },
+    { str: 'ARCHITECTE CLOUD & DEVOPS SENIOR', x: 45, y: 76, w: 240, page: 1 },
+    { str: 'Paris, France', x: 45, y: 98, w: 80, page: 1 },
+    { str: '+33 6 44 55 66 77', x: 210, y: 99, w: 110, page: 1 },
+    { str: 'jb.moreau@cloud-arch.fr', x: 410, y: 97, w: 140, page: 1 },
+    { str: 'linkedin.com/in/jb-moreau', x: 45, y: 118, w: 150, page: 1 },
+
+    // Summary section
+    { str: 'PROFIL', x: 45, y: 152, w: 60, page: 1 },
+    { str: 'Architecte Cloud avec 9 ans d’expérience sur les infrastructures critiques.', x: 45, y: 172, w: 380, page: 1 },
+
+    // Experience section with right-aligned dates within ±4px and ALL-CAPS companies
+    { str: 'EXPÉRIENCES PROFESSIONNELLES', x: 45, y: 210, w: 210, page: 1 },
+
+    // Entry 1: Role on left, Date on right (y=234 vs y=236 -> Δy = 2px <= 4px), ALL-CAPS company on next line
+    { str: 'Lead Cloud Architect', x: 45, y: 234, w: 140, page: 1 },
+    { str: '03/2022 - Présent', x: 455, y: 236, w: 95, page: 1 },
+    { str: 'BNP PARIBAS', x: 45, y: 252, w: 95, page: 1 },
+    { str: 'Paris', x: 165, y: 253, w: 40, page: 1 },
+    { str: '• Piloté la migration multi-cloud de 45 applications bancaires.', x: 45, y: 270, w: 340, page: 1 },
+
+    // Entry 2: ALL-CAPS company on line 1, Role + right-aligned Date on line 2 (y=320 vs y=317 -> Δy = 3px <= 4px)
+    { str: 'CAPGEMINI CLOUD', x: 45, y: 300, w: 120, page: 1 },
+    { str: 'Ingénieur DevOps Senior', x: 45, y: 320, w: 150, page: 1 },
+    { str: '09/2019 - 02/2022', x: 455, y: 317, w: 95, page: 1 },
+    { str: '• Automatisé 120 pipelines CI/CD GitLab et clusters Kubernetes.', x: 45, y: 338, w: 340, page: 1 },
+
+    // Entry 3: Role on line 1, ALL-CAPS company + right-aligned Date on line 2
+    { str: 'Ingénieur Systèmes & Réseaux', x: 45, y: 370, w: 170, page: 1 },
+    { str: 'THALES GROUP, Vélizy', x: 45, y: 388, w: 135, page: 1 },
+    { str: '09/2017 - 08/2019', x: 455, y: 390, w: 95, page: 1 },
+    { str: '• Administré 200 serveurs Linux haute disponibilité.', x: 45, y: 408, w: 310, page: 1 },
+
+    // Education section with right-aligned dates
+    { str: 'FORMATION', x: 45, y: 450, w: 85, page: 1 },
+    { str: 'Diplôme d’Ingénieur Informatique', x: 45, y: 472, w: 190, page: 1 },
+    { str: '2014 - 2017', x: 475, y: 470, w: 75, page: 1 },
+    { str: 'INSA LYON', x: 45, y: 490, w: 80, page: 1 },
+  ];
+
+  const ordered = reconstructReadingOrderFromItems(items, 595.28);
+  // Single-column CV with right-aligned dates must NOT be misclassified as two-column
+  assert.equal(ordered.detectedLayout, 'single-column');
+
+  const parsed = parseExtractedCvText(ordered.text, {
+    detectedLayout: ordered.detectedLayout,
+  });
+
+  // 1. Header must be in cv.personal, NOT in customSections at the bottom
+  assert.equal(parsed.cv.personal.prenom, 'JEAN-BAPTISTE');
+  assert.equal(parsed.cv.personal.nom, 'MOREAU');
+  assert.equal(parsed.cv.personal.jobTitle, 'ARCHITECTE CLOUD & DEVOPS SENIOR');
+  assert.equal(parsed.cv.personal.ville, 'Paris, France');
+  assert.equal(parsed.cv.personal.telephone, '+33 6 44 55 66 77');
+  assert.equal(parsed.cv.personal.email, 'jb.moreau@cloud-arch.fr');
+  assert.equal(parsed.cv.personal.linkedin, 'linkedin.com/in/jb-moreau');
+  assert.equal(parsed.cv.customSections.length, 0);
+
+  // 2. All 3 experiences and their ALL-CAPS companies & right-aligned dates must be intact
+  assert.equal(parsed.cv.experiences.length, 3);
+
+  assert.equal(parsed.cv.experiences[0].poste, 'Lead Cloud Architect');
+  assert.equal(parsed.cv.experiences[0].entreprise, 'BNP PARIBAS');
+  assert.equal(parsed.cv.experiences[0].ville, 'Paris');
+  assert.equal(parsed.cv.experiences[0].dateDebut, '03/2022');
+  assert.equal(parsed.cv.experiences[0].current, true);
+  assert.ok(parsed.cv.experiences[0].description.includes('45 applications bancaires'));
+
+  assert.equal(parsed.cv.experiences[1].poste, 'Ingénieur DevOps Senior');
+  assert.equal(parsed.cv.experiences[1].entreprise, 'CAPGEMINI CLOUD');
+  assert.equal(parsed.cv.experiences[1].dateDebut, '09/2019');
+  assert.equal(parsed.cv.experiences[1].dateFin, '02/2022');
+  assert.ok(parsed.cv.experiences[1].description.includes('120 pipelines CI/CD'));
+
+  assert.equal(parsed.cv.experiences[2].poste, 'Ingénieur Systèmes & Réseaux');
+  assert.equal(parsed.cv.experiences[2].entreprise, 'THALES GROUP');
+  assert.equal(parsed.cv.experiences[2].ville, 'Vélizy');
+  assert.equal(parsed.cv.experiences[2].dateDebut, '09/2017');
+  assert.equal(parsed.cv.experiences[2].dateFin, '08/2019');
+
+  // 3. Education entry with ALL-CAPS institution and right-aligned date must be intact
+  assert.equal(parsed.cv.education.length, 1);
+  assert.equal(parsed.cv.education[0].diplome, 'Diplôme d’Ingénieur Informatique');
+  assert.equal(parsed.cv.education[0].etablissement, 'INSA LYON');
+  assert.equal(parsed.cv.education[0].dateDebut, '2014');
+  assert.equal(parsed.cv.education[0].dateFin, '2017');
+});
+
+test('Hybride Compact template: sanitizes template & hybridColumns, partitions top full-width vs bottom 2-column sections, hides empty sections, and respects manual column overrides', () => {
+  const raw = createEmptyCv();
+  raw.meta.template = 'hybride-compact';
+  raw.summary = 'Profil ingénieur full-stack.';
+  raw.experiences = [
+    {
+      poste: 'Tech Lead',
+      entreprise: 'Acme',
+      ville: 'Paris',
+      dateDebut: '2022',
+      dateFin: '',
+      current: true,
+      description: 'Piloté 6 développeurs.',
+    },
+  ];
+  raw.education = [
+    {
+      diplome: 'Master Informatique',
+      etablissement: 'Sorbonne',
+      ville: 'Paris',
+      dateDebut: '2018',
+      dateFin: '2020',
+      specialisation: '',
+      mention: '',
+      description: '',
+    },
+  ];
+  raw.skills = {
+    soft: ['Leadership', 'Architecture', 'Agile Scrum'],
+    tools: ['TypeScript', 'React', 'Node.js', 'Docker', 'PostgreSQL'],
+    technical: ['Rigueur', 'Esprit analytique'],
+  };
+  raw.certifications = [
+    { nom: 'AWS Solutions Architect', organisme: 'Amazon', date: '2023', idCert: '', lien: '' },
+  ];
+  raw.languages = [
+    { langue: 'Français', niveau: 'Langue maternelle', description: '' },
+    { langue: 'Anglais', niveau: 'C1', description: 'TOEIC 945' },
+  ];
+  raw.interests = ['Course à pied', 'Photographie'];
+  // projects and activities are left empty to verify empty sections are excluded
+
+  const clean = sanitizeCvData(raw);
+  assert.ok(clean);
+  assert.equal(clean.meta.template, 'hybride-compact');
+
+  // Default balanced split:
+  // Top: experiences, education (projects & activities are empty so hidden)
+  // Bottom Left: skills
+  // Bottom Right: certifications, languages, interests
+  const part1 = partitionHybridSections(clean);
+  assert.deepEqual(part1.topKeys, ['experiences', 'education']);
+  assert.deepEqual(part1.leftKeys, ['skills']);
+  assert.deepEqual(part1.rightKeys, ['certifications', 'languages', 'interests']);
+
+  // Manual override: move certifications to left column and skills to right column
+  clean.meta.hybridColumns = { certifications: 'left', skills: 'right' };
+  const sanitizedWithOverrides = sanitizeCvData(clean);
+  assert.ok(sanitizedWithOverrides);
+  assert.deepEqual(sanitizedWithOverrides.meta.hybridColumns, {
+    certifications: 'left',
+    skills: 'right',
+  });
+  const part2 = partitionHybridSections(sanitizedWithOverrides);
+  assert.deepEqual(part2.leftKeys, ['certifications']);
+  assert.deepEqual(part2.rightKeys, ['skills', 'languages', 'interests']);
+});
+
 
 
