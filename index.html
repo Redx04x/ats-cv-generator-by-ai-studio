@@ -223,7 +223,9 @@ body:not(.theme-light) .brand-tag{color:#93c5fd;border-color:#3b82f6;}
 .tpl-card.active{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent);}
 .tpl-card-name{font-size:.74rem;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;}
 .tpl-card-desc{font-size:.63rem;color:var(--text-muted);line-height:1.3;}
-.tpl-card.tpl-card-wide{grid-column:span 2;}
+.hybrid-opt-bar{margin-top:9px;padding-top:9px;border-top:1px solid var(--panel-border);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.hybrid-opt-toggle{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:.73rem;font-weight:700;color:var(--text-primary);user-select:none;}
+.hybrid-opt-toggle input{accent-color:var(--accent);width:14px;height:14px;margin:0;cursor:pointer;}
 .tpl-non-ats-badge{display:inline-flex;align-items:center;gap:3px;font-size:.58rem;font-weight:800;padding:1px 5px;border-radius:4px;background:var(--warning-soft);color:var(--warning);border:1px solid var(--warning);white-space:nowrap;line-height:1.25;}
 .tpl-hybrid-note{display:none;margin-top:8px;padding:9px 11px;border-radius:6px;background:var(--warning-soft);border:1px solid var(--warning);color:var(--text-primary);font-size:.71rem;line-height:1.45;}
 .tpl-hybrid-note.show{display:block;}
@@ -485,12 +487,7 @@ textarea{resize:vertical;min-height:60px;line-height:1.4;font-family:inherit;}
 #doc-target[data-template="etudiant"] .doc-header-row{border-bottom:2px solid #0f766e;text-align:left;}
 #doc-target[data-template="etudiant"] .doc-name,#doc-target[data-template="etudiant"] .doc-title,#doc-target[data-template="etudiant"] .doc-meta{text-align:left;}
 
-/* 8. Hybride Compact (2 colonnes en bas) — Exact Classique typography + 50%/50% 2-column bottom zone */
-#doc-target[data-template="hybride-compact"]{font-family:"Times New Roman",Times,serif;}
-#doc-target[data-template="hybride-compact"] .doc-name{letter-spacing:0;}
-#doc-target[data-template="hybride-compact"] .doc-title{color:#0f172a;font-style:italic;font-weight:700;text-transform:none;}
-#doc-target[data-template="hybride-compact"] .doc-sec-head{color:#0f172a;border-bottom:1.4px solid #0f172a;}
-#doc-target[data-template="hybride-compact"] .doc-header-row{border-bottom:2px solid #0f172a;}
+/* Template-agnostic Hybride Compact (2 colonnes en bas) 50%/50% bottom grid — inherits active template fonts, colors & borders */
 .doc-hybrid-bottom{
   display:grid;
   grid-template-columns:minmax(0,1fr) minmax(0,1fr);
@@ -1059,13 +1056,16 @@ body.mobile .pdf-dest-options{grid-template-columns:1fr;}
               <span class="tpl-card-name">Étudiant</span>
               <span class="tpl-card-desc">Stages & premier emploi</span>
             </button>
-            <button type="button" class="tpl-card tpl-card-wide" data-tpl="hybride-compact" onclick="setTemplate('hybride-compact')" title="Mise en page hybride (2 colonnes en bas) conçue pour gagner de la place. Non optimisée pour les logiciels ATS anciens — idéale pour un envoi direct par e-mail ou à un recruteur humain.">
-              <span class="tpl-card-name"><span>Hybride Compact (2 colonnes en bas)</span><span class="tpl-non-ats-badge">⚠️ Non-ATS</span></span>
-              <span class="tpl-card-desc">Haut 1 col. + bas 2 col. (gain de place)</span>
-            </button>
+          </div>
+          <div class="hybrid-opt-bar">
+            <label class="hybrid-opt-toggle" for="hybrid-compact-toggle" title="Option 2 colonnes activée : idéale pour gagner de la place (envoi direct à un recruteur), mais non recommandée pour les logiciels ATS anciens.">
+              <input type="checkbox" id="hybrid-compact-toggle" onchange="toggleHybridCompact(this.checked)">
+              <span>Mode Hybride Compact (2 colonnes en bas)</span>
+              <span class="tpl-non-ats-badge">⚠️ Non-ATS</span>
+            </label>
           </div>
           <div class="tpl-hybrid-note" id="tpl-hybrid-note" role="note" aria-live="polite">
-            <div class="tpl-hybrid-note-text">Mise en page hybride (2 colonnes en bas) conçue pour gagner de la place. Non optimisée pour les logiciels ATS anciens — idéale pour un envoi direct par e-mail ou à un recruteur humain.</div>
+            <div class="tpl-hybrid-note-text">Option 2 colonnes activée : idéale pour gagner de la place (envoi direct à un recruteur), mais non recommandée pour les logiciels ATS anciens.</div>
             <div class="hybrid-col-panel" id="hybrid-col-panel"></div>
           </div>
         </div>
@@ -1905,9 +1905,8 @@ const I18N_EN = {
 "CV importé depuis « {0} » dans une nouvelle version.": "CV imported from “{0}” into a new version.",
 "Le CV actuel a été remplacé par les données importées (l'état précédent reste restaurable dans « Versions »).": "The current CV was replaced with the imported data (the previous state remains restorable in “Versions”).",
 "Voulez-vous vraiment remplacer le contenu de votre CV actuel par les données importées du PDF ? (Une copie de secours automatique sera conservée).": "Do you really want to replace your current CV content with the data imported from the PDF? (An automatic backup copy will be kept).",
-"Hybride Compact (2 colonnes en bas)": "Compact Hybrid (2 bottom columns)",
-"Haut 1 col. + bas 2 col. (gain de place)": "Top 1 col. + bottom 2 col. (space-saving)",
-"Mise en page hybride (2 colonnes en bas) conçue pour gagner de la place. Non optimisée pour les logiciels ATS anciens — idéale pour un envoi direct par e-mail ou à un recruteur humain.": "Hybrid layout (2 bottom columns) designed to save vertical space. Not optimized for legacy ATS parsers — ideal for direct email or human recruiters.",
+"Mode Hybride Compact (2 colonnes en bas)": "Compact Hybrid Mode (2 bottom columns)",
+"Option 2 colonnes activée : idéale pour gagner de la place (envoi direct à un recruteur), mais non recommandée pour les logiciels ATS anciens.": "2-column option enabled: ideal for saving space (direct send to a recruiter), but not recommended for legacy ATS software.",
 "Répartition des colonnes du bas (Gauche / Droite) :": "Bottom columns assignment (Left / Right):",
 "Rééquilibrer auto": "Auto-balance",
 "Gauche": "Left",
@@ -1990,7 +1989,7 @@ function confirmDialogModal(){
    GÉNÉRATEUR DE CV ATS — MOTEUR APPLICATIF
    ========================================================================= */
 
-const ALLOWED_TEMPLATES = ['executive','corporate','moderne','academic','ats-minimal','classique','etudiant','hybride-compact'];
+const ALLOWED_TEMPLATES = ['executive','corporate','moderne','academic','ats-minimal','classique','etudiant'];
 const DEFAULT_PRO_ORDER = ['experiences','skills','education','certifications','projects','languages','activities','interests'];
 const DEFAULT_STUDENT_ORDER = ['education','projects','experiences','certifications','skills','languages','activities','interests'];
 
@@ -2010,7 +2009,7 @@ let cv = {
   sectionOrder: DEFAULT_PRO_ORDER.slice(),
   photo: { dataUrl:'', jpegUrl:'', enabled:false, position:'right', shape:'circle', source:'', crop:null, format:'jpeg', quality:0.9, width:0, height:0, byteSize:0 },
   offerText: '',
-  meta: { mode:'professionnel', template:'executive', theme:'dark', cvLang:'fr', autoFit:true, hybridColumns:{}, schemaVersion:3 }
+  meta: { mode:'professionnel', template:'executive', theme:'dark', cvLang:'fr', autoFit:true, hybridCompact:false, hybridColumns:{}, schemaVersion:3 }
 };
 
 const CEFR_LEVELS = ['A1','A2','B1','B2','C1','C2','Langue maternelle'];
@@ -2379,11 +2378,24 @@ function resetHybridColumns(){
   onDataChange();
 }
 
+function toggleHybridCompact(on){
+  cv.meta.hybridCompact = !!on;
+  const target = document.getElementById('doc-target');
+  if(target) target.classList.toggle('hybrid-compact', !!cv.meta.hybridCompact);
+  renderHybridColumnControls();
+  renderSectionOrderManager();
+  onDataChange();
+}
+
 function renderHybridColumnControls(){
   const noteEl = document.getElementById('tpl-hybrid-note');
   const panelEl = document.getElementById('hybrid-col-panel');
+  const chk = document.getElementById('hybrid-compact-toggle');
+  const isHybrid = !!(cv.meta && cv.meta.hybridCompact);
+  if(chk) chk.checked = isHybrid;
+  const target = document.getElementById('doc-target');
+  if(target) target.classList.toggle('hybrid-compact', isHybrid);
   if(!noteEl || !panelEl) return;
-  const isHybrid = cv.meta.template === 'hybride-compact';
   noteEl.classList.toggle('show', isHybrid);
   if(!isHybrid){
     panelEl.innerHTML = '';
@@ -2414,7 +2426,7 @@ function renderSectionOrderManager(){
   const listEl = document.getElementById('sec-order-list');
   if(!listEl) return;
   const order = getSectionOrder();
-  const isHybrid = cv.meta.template === 'hybride-compact';
+  const isHybrid = !!(cv.meta && cv.meta.hybridCompact);
   const part = isHybrid ? partitionHybridCvSections(true) : null;
   const leftSet = part ? new Set(part.leftKeys) : null;
   listEl.innerHTML = order.map((key, idx)=>{
@@ -3390,7 +3402,7 @@ function renderPreview(){
   const sb = buildSummaryHTML();
   if(sb) html += wrapBlock(sb);
 
-  if(cv.meta.template === 'hybride-compact'){
+  if(cv.meta.hybridCompact){
     const part = partitionHybridCvSections(false);
     part.topKeys.forEach(key=>{
       const block = buildSectionBlockByKey(key);
@@ -3640,6 +3652,7 @@ function evalATS(){
   const texts=[cv.summary,cv.personal.jobTitle];
   DYNAMIC_SECTIONS.forEach(k=>cv[k].forEach(it=>Object.keys(it).forEach(f=>{ if(typeof it[f]==='string') texts.push(it[f]); })));
   if(texts.some(tx=>/\[[^\]]{2,}\]/.test(tx||''))) warns.unshift({text:'Texte à compléter : des crochets [ ] provenant d\'un modèle de phrase sont encore dans votre CV.', sec:'experiences'});
+  if(cv.meta.hybridCompact) warns.unshift({text:'Option 2 colonnes activée : idéale pour gagner de la place (envoi direct à un recruteur), mais non recommandée pour les logiciels ATS anciens.', sec:null});
 
   renderATSResults(score, goods, warns);
   renderATSChecklist({contactOk,titleOk,summaryOk,hasExpOrProject,metricsOk,eduOk,skillsOk,langOk,hasPhoto,kwOk: offerAnalysis ? offerAnalysis.coveragePct>=50 : null});
@@ -3663,7 +3676,7 @@ function renderATSResults(score, goods, warns){
 
 function renderATSChecklist(f){
   const items = [
-    {label:'Structure en une seule colonne', ok:cv.meta.template !== 'hybride-compact'},
+    {label:'Structure en une seule colonne', ok:!cv.meta.hybridCompact},
     {label:'Noms de sections standards', ok:true},
     {label:'Aucune barre de compétence graphique', ok:true},
     {label:'Aucune icône ou élément décoratif inutile', ok:true},
@@ -4464,7 +4477,7 @@ function emptyCv(theme){
     sectionOrder:DEFAULT_PRO_ORDER.slice(),
     photo:{dataUrl:'',jpegUrl:'',enabled:false,position:'right',shape:'circle',source:'',crop:null,format:'jpeg',quality:0.9,width:0,height:0,byteSize:0},
     offerText:'',
-    meta:{mode:'professionnel',template:'executive',theme:theme||'dark',cvLang:LANG==='en'?'en':'fr',autoFit:true,hybridColumns:{},schemaVersion:SCHEMA_VERSION}
+    meta:{mode:'professionnel',template:'executive',theme:theme||'dark',cvLang:LANG==='en'?'en':'fr',autoFit:true,hybridCompact:false,hybridColumns:{},schemaVersion:SCHEMA_VERSION}
   };
 }
 
@@ -4550,10 +4563,20 @@ function sanitizeCvData(raw){
   }
   if(isObj(src.meta)){
     out.meta.mode     = src.meta.mode==='etudiant' ? 'etudiant' : 'professionnel';
-    out.meta.template = ALLOWED_TEMPLATES.indexOf(src.meta.template)>=0 ? src.meta.template : 'executive';
+    if(ALLOWED_TEMPLATES.indexOf(src.meta.template)>=0){
+      out.meta.template = src.meta.template;
+    } else if(src.meta.template==='hybride-compact'){
+      out.meta.template = 'classique';
+      out.meta.hybridCompact = true;
+    } else {
+      out.meta.template = 'executive';
+    }
     out.meta.theme    = src.meta.theme==='light' ? 'light' : 'dark';
     out.meta.cvLang   = src.meta.cvLang==='en' ? 'en' : 'fr';
     out.meta.autoFit  = src.meta.autoFit !== false;
+    if(typeof src.meta.hybridCompact === 'boolean'){
+      out.meta.hybridCompact = src.meta.hybridCompact;
+    }
     if(isObj(src.meta.hybridColumns)){
       const hc = {};
       Object.keys(src.meta.hybridColumns).forEach(k=>{
@@ -5652,7 +5675,7 @@ function buildDocBlocks(){
 }
 
 function partitionDocBlocksForHybrid(blocks){
-  if(cv.meta.template !== 'hybride-compact'){
+  if(!cv.meta.hybridCompact){
     return {topBlocks:blocks, leftBlocks:[], rightBlocks:[]};
   }
   const part = partitionHybridCvSections(false);
@@ -5677,7 +5700,7 @@ function buildMetaLinePlain(){
 
 function layoutDoc(sc, blocks, photo, extraPt){
   const tpl = cv.meta.template;
-  const isClassicLike = (tpl==='classique' || tpl==='hybride-compact');
+  const isClassicLike = (tpl==='classique');
   const isSerif = (isClassicLike || tpl==='executive' || tpl==='academic');
   const F_REG  = isSerif ? 'F4' : 'F1';
   const F_BOLD = isSerif ? 'F5' : 'F2';
@@ -5762,7 +5785,7 @@ function layoutDoc(sc, blocks, photo, extraPt){
     return cy;
   }
 
-  if(tpl === 'hybride-compact'){
+  if(cv.meta.hybridCompact){
     const part = partitionDocBlocksForHybrid(blocks);
     y = measureBlockList(part.topBlocks, y, contentW);
     if(part.leftBlocks.length && part.rightBlocks.length){
@@ -5808,7 +5831,7 @@ async function confirmOverflowExport(kind){
 
 function drawDoc(sc, blocks, photo){
   const tpl = cv.meta.template;
-  const isClassicLike = (tpl==='classique' || tpl==='hybride-compact');
+  const isClassicLike = (tpl==='classique');
   const isSerif = (isClassicLike || tpl==='executive' || tpl==='academic');
   const F_REG  = isSerif ? 'F4' : 'F1';
   const F_BOLD = isSerif ? 'F5' : 'F2';
@@ -6001,7 +6024,7 @@ function drawDoc(sc, blocks, photo){
     return cy;
   }
 
-  if(tpl === 'hybride-compact'){
+  if(cv.meta.hybridCompact){
     const part = partitionDocBlocksForHybrid(blocks);
     y = drawBlockList(part.topBlocks, y, mx, contentW);
     if(part.leftBlocks.length && part.rightBlocks.length){
@@ -6257,7 +6280,7 @@ function makeCirclePhotoPngBytes(){
 function buildDocxBytes(fit){
   const sc = fit.sc, f = sc.f, s = sc.s;
   const tpl = cv.meta.template;
-  const isClassicLikeDocx = (tpl==='classique' || tpl==='hybride-compact');
+  const isClassicLikeDocx = (tpl==='classique');
   const isSerif = (isClassicLikeDocx || tpl==='executive' || tpl==='academic');
   const FONT    = isSerif ? 'Times New Roman' : 'Calibri';
   const ACCENT  = tpl==='moderne' ? '1E3A8A' : (tpl==='corporate' ? '0F172A' : (tpl==='executive' ? '1E293B' : '111827'));
@@ -6425,7 +6448,7 @@ function buildDocxBytes(fit){
     return out;
   }
 
-  if(tpl === 'hybride-compact'){
+  if(cv.meta.hybridCompact){
     const part = partitionDocBlocksForHybrid(fit.blocks);
     blocksToWordParas(part.topBlocks, CONTENT_TWIP).forEach(p0=>body.push(p0));
     if(part.leftBlocks.length && part.rightBlocks.length){

@@ -473,9 +473,12 @@ test('Regression 1 & 2: multi-line ALL-CAPS header stays in top personal block (
   assert.equal(parsed.cv.education[0].dateFin, '2017');
 });
 
-test('Hybride Compact template: sanitizes template & hybridColumns, partitions top full-width vs bottom 2-column sections, hides empty sections, and respects manual column overrides', () => {
+test('Hybride Compact global layout option: off by default, works with any template, sanitizes hybridCompact & hybridColumns, partitions top full-width vs bottom 2-column sections, hides empty sections, and respects manual column overrides', () => {
   const raw = createEmptyCv();
-  raw.meta.template = 'hybride-compact';
+  assert.equal(raw.meta.hybridCompact, false);
+
+  raw.meta.template = 'moderne';
+  raw.meta.hybridCompact = true;
   raw.summary = 'Profil ingénieur full-stack.';
   raw.experiences = [
     {
@@ -517,7 +520,8 @@ test('Hybride Compact template: sanitizes template & hybridColumns, partitions t
 
   const clean = sanitizeCvData(raw);
   assert.ok(clean);
-  assert.equal(clean.meta.template, 'hybride-compact');
+  assert.equal(clean.meta.template, 'moderne');
+  assert.equal(clean.meta.hybridCompact, true);
 
   // Default balanced split:
   // Top: experiences, education (projects & activities are empty so hidden)
@@ -539,6 +543,15 @@ test('Hybride Compact template: sanitizes template & hybridColumns, partitions t
   const part2 = partitionHybridSections(sanitizedWithOverrides);
   assert.deepEqual(part2.leftKeys, ['certifications']);
   assert.deepEqual(part2.rightKeys, ['skills', 'languages', 'interests']);
+
+  // Legacy migration: if a saved JSON had template='hybride-compact', it migrates to template='classique' + hybridCompact=true
+  const legacySaved = sanitizeCvData({
+    personal: { nom: 'Dupont', prenom: 'Jean' },
+    meta: { template: 'hybride-compact' },
+  });
+  assert.ok(legacySaved);
+  assert.equal(legacySaved.meta.template, 'classique');
+  assert.equal(legacySaved.meta.hybridCompact, true);
 });
 
 

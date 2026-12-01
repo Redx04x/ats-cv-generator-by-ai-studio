@@ -126,12 +126,12 @@ export interface CvData {
       | 'executive'
       | 'corporate'
       | 'academic'
-      | 'ats-minimal'
-      | 'hybride-compact';
+      | 'ats-minimal';
     theme: 'dark' | 'light';
     cvLang: 'fr' | 'en';
     autoFit: boolean;
     schemaVersion: number;
+    hybridCompact?: boolean;
     hybridColumns?: Record<string, 'left' | 'right'>;
   };
 }
@@ -144,7 +144,6 @@ export const ALLOWED_TEMPLATES = [
   'corporate',
   'academic',
   'ats-minimal',
-  'hybride-compact',
 ] as const;
 
 export const CEFR_LEVELS = [
@@ -236,6 +235,7 @@ export function createEmptyCv(
       theme,
       cvLang: lang,
       autoFit: true,
+      hybridCompact: false,
       schemaVersion: 3,
     },
   };
@@ -488,6 +488,9 @@ export function sanitizeCvData(data: unknown): CvData | null {
       (ALLOWED_TEMPLATES as readonly string[]).includes(m.template)
     ) {
       out.meta.template = m.template as CvData['meta']['template'];
+    } else if (m.template === 'hybride-compact') {
+      out.meta.template = 'classique';
+      out.meta.hybridCompact = true;
     }
     if (m.theme === 'light' || m.theme === 'dark') {
       out.meta.theme = m.theme;
@@ -497,6 +500,9 @@ export function sanitizeCvData(data: unknown): CvData | null {
     }
     if (typeof m.autoFit === 'boolean') {
       out.meta.autoFit = m.autoFit;
+    }
+    if (typeof m.hybridCompact === 'boolean') {
+      out.meta.hybridCompact = m.hybridCompact;
     }
     if (m.hybridColumns && typeof m.hybridColumns === 'object' && !Array.isArray(m.hybridColumns)) {
       const hc = m.hybridColumns as Record<string, unknown>;
