@@ -401,18 +401,22 @@ textarea{resize:vertical;min-height:60px;line-height:1.4;font-family:inherit;}
 .doc-header-row{display:block;padding-bottom:calc(7px * var(--cv-space-scale));margin-bottom:calc(9px * var(--cv-space-scale));}
 .doc-photo{display:none;}
 #doc-target.has-photo .doc-header-row{
-  display:flex;align-items:center;
+  display:flex;align-items:flex-start;
   gap:calc(7mm * var(--cv-pad-scale));
 }
 #doc-target.has-photo .doc-photo{
+  --photo-size:calc(25mm * var(--cv-font-scale));
   display:block;flex:0 0 auto;position:relative;overflow:hidden;
-  width:calc(25mm * var(--cv-font-scale));height:calc(25mm * var(--cv-font-scale));
+  width:var(--photo-size);height:var(--photo-size);
   border-radius:50%;
 }
 #doc-target.has-photo .doc-photo img{display:block;width:100%;height:100%;object-fit:fill;}
 #doc-target.has-photo .doc-photo::after{content:'';position:absolute;inset:0;border:1px solid #cbd5e1;border-radius:inherit;box-sizing:border-box;pointer-events:none;}
 #doc-target.has-photo[data-photo-shape="square"] .doc-photo{border-radius:4.8%;}
-#doc-target.has-photo .doc-header{flex:1 1 auto;min-width:0;text-align:left;}
+#doc-target.has-photo .doc-header{
+  flex:1 1 auto;min-width:0;text-align:left;
+  padding-top:var(--hdr-photo-align-offset, calc((25mm * var(--cv-font-scale) / 2) - (17pt * 1.15 * var(--cv-font-scale) / 2)));
+}
 #doc-target.has-photo[data-photo-pos="right"] .doc-photo{order:2;}
 #doc-target.has-photo[data-photo-pos="right"] .doc-header{order:1;}
 #doc-target.has-photo[data-photo-pos="left"] .doc-photo{order:1;}
@@ -3437,6 +3441,27 @@ function renderPreview(){
     });
   }
   document.getElementById('doc-sections').innerHTML = html;
+  syncHeaderPhotoAlignment();
+}
+
+function syncHeaderPhotoAlignment(){
+  const target = document.getElementById('doc-target');
+  if(!target) return;
+  const hdrEl = target.querySelector('.doc-header');
+  if(!hdrEl) return;
+  if(!target.classList.contains('has-photo')){
+    hdrEl.style.removeProperty('--hdr-photo-align-offset');
+    return;
+  }
+  const photoBox = target.querySelector('.doc-photo');
+  const nameEl = document.getElementById('view-name');
+  if(!photoBox || !nameEl) return;
+  const photoH = photoBox.offsetHeight;
+  const nameH = nameEl.offsetHeight;
+  if(photoH > 0 && nameH > 0){
+    const offsetPx = Math.max(0, (photoH / 2) - (nameH / 2));
+    hdrEl.style.setProperty('--hdr-photo-align-offset', offsetPx.toFixed(2) + 'px');
+  }
 }
 
 /* =========================================================================
@@ -3476,6 +3501,7 @@ function applyFitScale(target, fontScale, spaceScale, padScale){
   target.style.setProperty('--cv-font-scale', fontScale.toFixed(3));
   target.style.setProperty('--cv-space-scale', spaceScale.toFixed(3));
   target.style.setProperty('--cv-pad-scale', padScale.toFixed(3));
+  syncHeaderPhotoAlignment();
 }
 
 function fitPreviewToOnePage(){
@@ -5877,12 +5903,19 @@ function layoutDoc(sc, blocks, photo, extraPt){
   const p = cv.personal;
   const fullName = ((p.prenom||'')+' '+(p.nom||'')).trim() || D().yourName;
   const nameStr = theme.nameUpper ? fullName.toUpperCase() : fullName;
-  const nameSize = 17.0 * f;
+  const nameSize = 17.0 * f, nameStep = 19.55 * f;
   const titleSize = 10.5 * f, metaSize = 8.5 * f;
   const photoSize = photo ? 70.87*f : 0, photoGap = photo ? 19.84*sc.p : 0;
   const hdrW = contentW - (photo ? photoSize+photoGap : 0);
+  const topPad = (tpl==='corporate'?4.5*s:0);
+  const photoTop = y - topPad;
+  const photoMidY = photo ? (photoTop - photoSize/2) : 0;
+  const nameLines = wrapPdfLines(nameStr, F_BOLD, nameSize, hdrW);
 
-  let ty = y - nameSize*0.88 - (tpl==='corporate'?4.5*s:0);
+  let ty = photo
+    ? (photoMidY - 0.36*nameSize + ((nameLines.length-1)*nameStep)/2)
+    : (y - nameSize*0.88 - topPad);
+  ty -= (nameLines.length-1)*nameStep;
   if((p.jobTitle||'').trim()){
     const rawTitle = p.jobTitle.trim();
     const titleStr = theme.titleUpper ? rawTitle.toUpperCase() : rawTitle;
@@ -5897,7 +5930,7 @@ function layoutDoc(sc, blocks, photo, extraPt){
     const ml = wrapPdfLines(metaStr, F_REG, metaSize, hdrW);
     ty -= (ml.length-1)*11.0*f;
   }
-  const photoBottom = photo ? (y - photoSize) : ty;
+  const photoBottom = photo ? (photoTop - photoSize) : ty;
   y = Math.min(ty, photoBottom) - (tpl==='corporate'?6.5*s:5.25*s) - 6.75*s;
 
   const cut = [];
@@ -6013,15 +6046,22 @@ function drawDoc(sc, blocks, photo){
   const p = cv.personal;
   const fullName = ((p.prenom||'')+' '+(p.nom||'')).trim() || D().yourName;
   const nameStr = theme.nameUpper ? fullName.toUpperCase() : fullName;
-  const nameSize = 17.0 * f;
+  const nameSize = 17.0 * f, nameStep = 19.55 * f;
   const titleSize = 10.5 * f, metaSize = 8.5 * f;
   const photoSize = photo ? 70.87*f : 0, photoGap = photo ? 19.84*sc.p : 0;
   const hdrX = (photo && photo.pos==='left') ? (mx + photoSize + photoGap) : mx;
   const hdrW = contentW - (photo ? photoSize+photoGap : 0);
   const centerHdr = theme.centerHdr;
+  const topPad = (tpl==='corporate'?4.5*s:0);
+  const photoTop = y - topPad;
+  const photoMidY = photo ? (photoTop - photoSize/2) : 0;
+  const nameLines = wrapPdfLines(nameStr, F_BOLD, nameSize, hdrW);
+  const nameStartTy = photo
+    ? (photoMidY - 0.36*nameSize + ((nameLines.length-1)*nameStep)/2)
+    : (y - nameSize*0.88 - topPad);
 
   // Measure header bottom first so corporate header background box matches exact header height
-  let simY = y - nameSize*0.88 - (tpl==='corporate'?4.5*s:0);
+  let simY = nameStartTy - (nameLines.length-1)*nameStep;
   let titleLines = [];
   const tFont = theme.titleItalic ? F_BITAL : F_BOLD;
   if((p.jobTitle||'').trim()){
@@ -6036,7 +6076,7 @@ function drawDoc(sc, blocks, photo){
     metaLines = wrapPdfLines(metaStr, F_REG, metaSize, hdrW);
     simY -= 11.5*f + (metaLines.length-1)*11.0*f;
   }
-  const photoBottom = photo ? (y - photoSize) : simY;
+  const photoBottom = photo ? (photoTop - photoSize) : simY;
   const hdrRuleY = Math.min(simY, photoBottom) - (tpl==='corporate'?6.5*s:5.25*s);
 
   if(theme.hdrBg){
@@ -6046,7 +6086,7 @@ function drawDoc(sc, blocks, photo){
 
   if(photo){
     const px = photo.pos==='left' ? mx : (W - mx - photoSize);
-    const py = y - photoSize;
+    const py = photoTop - photoSize;
     ops.push('q');
     if(photo.shape==='circle'){
       const r = photoSize/2, cx = px+r, cy = py+r, k = r*0.55228475;
@@ -6075,11 +6115,14 @@ function drawDoc(sc, blocks, photo){
     ops.push(photoSize.toFixed(2)+' 0 0 '+photoSize.toFixed(2)+' '+px.toFixed(2)+' '+py.toFixed(2)+' cm /Im1 Do Q');
   }
 
-  let ty = y - nameSize*0.88 - (tpl==='corporate'?4.5*s:0);
+  let ty = nameStartTy;
   const padX = tpl==='corporate' ? 6*sc.p : 0;
-  const nw = measurePdfText(nameStr, F_BOLD, nameSize);
-  const nx = centerHdr ? (hdrX + Math.max(0,(hdrW-nw)/2)) : (hdrX + padX);
-  drawText(nameStr, F_BOLD, nameSize, nx, ty, theme.nameColor);
+  nameLines.forEach((ln,i)=>{
+    if(i>0) ty -= nameStep;
+    const nw = measurePdfText(ln, F_BOLD, nameSize);
+    const nx = centerHdr ? (hdrX + Math.max(0,(hdrW-nw)/2)) : (hdrX + padX);
+    drawText(ln, F_BOLD, nameSize, nx, ty, theme.nameColor);
+  });
 
   if(titleLines.length){
     ty -= 13.0*f;
@@ -8737,6 +8780,20 @@ async function confirmPdfImport(){
   initStorageAndLoad();
   applyStaticI18n();
   renderAll();
+  const target = document.getElementById('doc-target');
+  const photoBox = target ? target.querySelector('.doc-photo') : null;
+  const photoImg = document.getElementById('view-photo');
+  const nameEl = document.getElementById('view-name');
+  if(photoImg){
+    photoImg.addEventListener('load', syncHeaderPhotoAlignment);
+  }
+  if(typeof ResizeObserver !== 'undefined'){
+    const ro = new ResizeObserver(()=>syncHeaderPhotoAlignment());
+    if(photoBox) ro.observe(photoBox);
+    if(nameEl) ro.observe(nameEl);
+  }
+  window.addEventListener('resize', syncHeaderPhotoAlignment);
+  window.addEventListener('beforeprint', syncHeaderPhotoAlignment);
 })();
 </script>
 </body>
