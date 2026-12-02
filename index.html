@@ -230,11 +230,14 @@ body:not(.theme-light) .brand-tag{color:#93c5fd;border-color:#3b82f6;}
 .tpl-hybrid-note{display:none;margin-top:8px;padding:9px 11px;border-radius:6px;background:var(--warning-soft);border:1px solid var(--warning);color:var(--text-primary);font-size:.71rem;line-height:1.45;}
 .tpl-hybrid-note.show{display:block;}
 .tpl-hybrid-note-text{color:var(--warning);font-weight:600;}
-.hybrid-col-panel{margin-top:7px;padding-top:7px;border-top:1px dashed var(--panel-border);display:flex;flex-direction:column;gap:5px;}
+.hybrid-col-panel{margin-top:7px;padding-top:7px;border-top:1px dashed var(--panel-border);display:flex;flex-direction:column;gap:6px;}
 .hybrid-col-panel-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:.66rem;font-weight:700;color:var(--text-secondary);flex-wrap:wrap;}
-.hybrid-col-list{display:flex;flex-wrap:wrap;gap:5px;}
-.hybrid-col-item{display:inline-flex;align-items:center;gap:4px;background:var(--field-bg);border:1px solid var(--panel-border);border-radius:5px;padding:3px 6px;font-size:.67rem;color:var(--text-primary);}
-.hybrid-col-btn{background:transparent;border:1px solid var(--field-border);color:var(--text-muted);border-radius:3px;padding:1px 5px;font-size:.62rem;font-weight:700;cursor:pointer;line-height:1.25;font-family:inherit;}
+.hybrid-col-list{display:flex;flex-direction:column;gap:4px;}
+.hybrid-col-item{display:flex;align-items:center;justify-content:space-between;gap:6px;background:var(--field-bg);border:1px solid var(--panel-border);border-radius:5px;padding:4px 7px;font-size:.67rem;color:var(--text-primary);flex-wrap:wrap;}
+.hybrid-col-item-name{font-weight:600;min-width:0;flex:1 1 auto;display:inline-flex;align-items:center;gap:4px;}
+.hybrid-col-auto-hint{font-size:.58rem;font-weight:500;color:var(--text-muted);}
+.hybrid-placement-group{display:inline-flex;align-items:center;gap:3px;flex-wrap:wrap;}
+.hybrid-col-btn{background:transparent;border:1px solid var(--field-border);color:var(--text-muted);border-radius:3px;padding:2px 6px;font-size:.61rem;font-weight:700;cursor:pointer;line-height:1.25;font-family:inherit;transition:all .12s;}
 .hybrid-col-btn:hover{color:var(--text-primary);border-color:var(--text-muted);}
 .hybrid-col-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;}
 
@@ -506,7 +509,7 @@ textarea{resize:vertical;min-height:60px;line-height:1.4;font-family:inherit;}
 .doc-hybrid-bottom.single-col{
   grid-template-columns:minmax(0,1fr);
 }
-.doc-hybrid-bottom:not(.single-col)::before{
+.doc-hybrid-bottom.has-both-cols::before{
   content:'';
   position:absolute;
   top:2px;
@@ -1915,9 +1918,14 @@ const I18N_EN = {
 "Mode Hybride Compact (2 colonnes en bas)": "Compact Hybrid Mode (2 bottom columns)",
 "Option 2 colonnes activée : idéale pour gagner de la place (envoi direct à un recruteur), mais non recommandée pour les logiciels ATS anciens.": "2-column option enabled: ideal for saving space (direct send to a recruiter), but not recommended for legacy ATS software.",
 "Répartition des colonnes du bas (Gauche / Droite) :": "Bottom columns assignment (Left / Right):",
+"Placement des sections (Mode Hybride) :": "Section placement (Hybrid Mode):",
 "Rééquilibrer auto": "Auto-balance",
+"Auto": "Auto",
+"Pleine largeur": "Full width",
 "Gauche": "Left",
 "Droite": "Right",
+"Placement automatique": "Automatic placement",
+"Afficher sur toute la largeur": "Display across full width",
 "Colonne gauche": "Left column",
 "Colonne droite": "Right column"
 };
@@ -2016,7 +2024,7 @@ let cv = {
   sectionOrder: DEFAULT_PRO_ORDER.slice(),
   photo: { dataUrl:'', jpegUrl:'', enabled:false, position:'right', shape:'circle', source:'', crop:null, format:'jpeg', quality:0.9, width:0, height:0, byteSize:0 },
   offerText: '',
-  meta: { mode:'professionnel', template:'executive', theme:'dark', cvLang:'fr', autoFit:true, hybridCompact:false, hybridColumns:{}, schemaVersion:3 }
+  meta: { mode:'professionnel', template:'executive', theme:'dark', cvLang:'fr', autoFit:true, hybridCompact:false, hybridColumns:{}, hybridSectionPlacement:{}, schemaVersion:3 }
 };
 
 const CEFR_LEVELS = ['A1','A2','B1','B2','C1','C2','Langue maternelle'];
@@ -2287,6 +2295,26 @@ function isCvSectionNonEmpty(key){
 }
 
 function estimateHybridSectionLines(key){
+  if(!isCvSectionNonEmpty(key)) return 0;
+  if(key==='experiences'){
+    const list = cv.experiences.filter(e=>!SECTION_CONFIG.experiences.isEmpty(e));
+    return 1.5 + list.reduce((acc,e)=>{
+      const descLines = (e.description||'').split('\n').filter(l=>l.trim()).length;
+      return acc + 2 + Math.max(1, descLines * 1.2);
+    }, 0);
+  }
+  if(key==='education'){
+    const list = cv.education.filter(e=>!SECTION_CONFIG.education.isEmpty(e));
+    return 1.5 + list.length * 2.5;
+  }
+  if(key==='projects'){
+    const list = cv.projects.filter(p=>!SECTION_CONFIG.projects.isEmpty(p));
+    return 1.5 + list.length * 2.5;
+  }
+  if(key==='activities'){
+    const list = cv.activities.filter(a=>!SECTION_CONFIG.activities.isEmpty(a));
+    return 1.5 + list.length * 2.2;
+  }
   if(key==='skills'){
     let lines = 1.5;
     ['soft','tools','technical'].forEach(cat=>{
@@ -2301,7 +2329,7 @@ function estimateHybridSectionLines(key){
   }
   if(key==='languages'){
     const list = cv.languages.filter(l=>!SECTION_CONFIG.languages.isEmpty(l));
-    return 1.5 + list.reduce((acc,l)=>acc + 1 + ((l.description||'').trim()?0.8:0), 0);
+    return 1.5 + list.reduce((acc,l)=>acc + 1 + ((l.description||'').trim()?0.9:0), 0);
   }
   if(key==='interests'){
     return 1.5 + Math.max(1, Math.ceil(cv.interests.join(' • ').length / 45));
@@ -2309,76 +2337,118 @@ function estimateHybridSectionLines(key){
   if(String(key||'').indexOf('custom:')===0){
     const id = key.slice(7);
     const cs = (cv.customSections||[]).find(c=>c.id===id);
-    if(!cs) return 2;
+    if(!cs) return 0;
     if(cs.type==='paragraph' || cs.type==='list'){
       const lineCount = (cs.content||'').split('\n').filter(l=>l.trim()).length;
-      return 1.5 + Math.max(1, lineCount);
+      return 1.5 + Math.max(1, lineCount * 1.2);
     }
     return 1.5 + ((cs.items||[]).length * 2.2);
   }
   return 2;
 }
 
-function partitionHybridCvSections(includeEmpty){
-  const order = getSectionOrder();
-  const overrides = (cv.meta && cv.meta.hybridColumns) || {};
-  const topKeys = [];
-  const bottomKeys = [];
-  order.forEach(k=>{
-    if(!includeEmpty && !isCvSectionNonEmpty(k)) return;
-    if(isHybridBottomSection(k)) bottomKeys.push(k);
-    else topKeys.push(k);
-  });
-
-  const leftKeys = [];
-  const rightKeys = [];
-  let leftLines = 0;
-  let rightLines = 0;
-  const skillsLines = bottomKeys.indexOf('skills')>=0 ? estimateHybridSectionLines('skills') : 0;
-  const certsLines  = bottomKeys.indexOf('certifications')>=0 ? estimateHybridSectionLines('certifications') : 0;
-  const langsLines  = bottomKeys.indexOf('languages')>=0 ? estimateHybridSectionLines('languages') : 0;
-  const intsLines   = bottomKeys.indexOf('interests')>=0 ? estimateHybridSectionLines('interests') : 0;
-
-  bottomKeys.forEach(k=>{
-    const h = estimateHybridSectionLines(k);
-    const manual = overrides[k];
-    if(manual==='left'){
-      leftKeys.push(k); leftLines += h; return;
-    }
-    if(manual==='right'){
-      rightKeys.push(k); rightLines += h; return;
-    }
-    if(k==='skills'){
-      leftKeys.push(k); leftLines += h;
-    } else if(k==='languages' || k==='interests'){
-      rightKeys.push(k); rightLines += h;
-    } else if(k==='certifications'){
-      if(skillsLines > 0 && (skillsLines + certsLines <= langsLines + intsLines + 1.5)){
-        leftKeys.push(k); leftLines += h;
-      } else {
-        rightKeys.push(k); rightLines += h;
-      }
-    } else {
-      if(leftLines <= rightLines){
-        leftKeys.push(k); leftLines += h;
-      } else {
-        rightKeys.push(k); rightLines += h;
-      }
-    }
-  });
-  return {topKeys, leftKeys, rightKeys};
+function getRequestedHybridPlacement(key){
+  const hp = cv.meta && cv.meta.hybridSectionPlacement;
+  if(hp && typeof hp==='object'){
+    const v = hp[key];
+    if(v==='auto' || v==='full' || v==='left' || v==='right') return v;
+  }
+  const hc = cv.meta && cv.meta.hybridColumns;
+  if(hc && typeof hc==='object'){
+    const v = hc[key];
+    if(v==='left' || v==='right') return v;
+  }
+  return 'auto';
 }
 
-function setHybridSectionCol(key, col){
-  if(!cv.meta.hybridColumns || typeof cv.meta.hybridColumns!=='object') cv.meta.hybridColumns = {};
-  if(col==='left' || col==='right') cv.meta.hybridColumns[key] = col;
-  else delete cv.meta.hybridColumns[key];
+function partitionHybridCvSections(includeEmpty){
+  const order = getSectionOrder();
+  const activeKeys = includeEmpty ? order : order.filter(k=>isCvSectionNonEmpty(k));
+  const topKeys = [];
+  const bottomCandidates = [];
+  const requestedPlacements = {};
+  const resolvedPlacements = {};
+  const resolvedColumns = {};
+
+  activeKeys.forEach(k=>{
+    const pref = getRequestedHybridPlacement(k);
+    requestedPlacements[k] = pref;
+    if(pref==='full'){
+      topKeys.push(k);
+      resolvedPlacements[k] = 'full';
+    } else if(pref==='left' || pref==='right'){
+      bottomCandidates.push(k);
+    } else {
+      if(isHybridBottomSection(k)) bottomCandidates.push(k);
+      else {
+        topKeys.push(k);
+        resolvedPlacements[k] = 'full';
+      }
+    }
+  });
+
+  const bottomSet = new Set(bottomCandidates);
+  const skillsLines = bottomSet.has('skills') ? estimateHybridSectionLines('skills') : 0;
+  const certsLines  = bottomSet.has('certifications') ? estimateHybridSectionLines('certifications') : 0;
+  const langsLines  = bottomSet.has('languages') ? estimateHybridSectionLines('languages') : 0;
+  const intsLines   = bottomSet.has('interests') ? estimateHybridSectionLines('interests') : 0;
+  const autoCertCol = (skillsLines > 0 && certsLines > 0 && (skillsLines + certsLines <= langsLines + intsLines))
+    ? 'left' : 'right';
+
+  let leftWeight = 0;
+  let rightWeight = 0;
+
+  bottomCandidates.forEach(k=>{
+    const pref = requestedPlacements[k];
+    if(String(k||'').indexOf('custom:')===0 && pref==='auto') return;
+    const w = estimateHybridSectionLines(k);
+    let col;
+    if(pref==='left' || pref==='right') col = pref;
+    else if(k==='skills') col = 'left';
+    else if(k==='certifications') col = autoCertCol;
+    else col = 'right';
+    resolvedColumns[k] = col;
+    resolvedPlacements[k] = col;
+    if(col==='left') leftWeight += w;
+    else rightWeight += w;
+  });
+
+  bottomCandidates.forEach(k=>{
+    const pref = requestedPlacements[k];
+    if(String(k||'').indexOf('custom:')!==0 || pref!=='auto') return;
+    const w = estimateHybridSectionLines(k);
+    const col = leftWeight <= rightWeight ? 'left' : 'right';
+    resolvedColumns[k] = col;
+    resolvedPlacements[k] = col;
+    if(col==='left') leftWeight += w;
+    else rightWeight += w;
+  });
+
+  const leftKeys = bottomCandidates.filter(k=>resolvedColumns[k]==='left');
+  const rightKeys = bottomCandidates.filter(k=>resolvedColumns[k]==='right');
+  return {topKeys, leftKeys, rightKeys, resolvedColumns, resolvedPlacements, requestedPlacements};
+}
+
+function setHybridSectionPlacement(key, placement){
+  if(!cv.meta.hybridSectionPlacement || typeof cv.meta.hybridSectionPlacement!=='object'){
+    cv.meta.hybridSectionPlacement = {};
+  }
+  if(placement==='auto' || placement==='full' || placement==='left' || placement==='right'){
+    cv.meta.hybridSectionPlacement[key] = placement;
+  } else {
+    cv.meta.hybridSectionPlacement[key] = 'auto';
+  }
   renderHybridColumnControls();
   renderSectionOrderManager();
   onDataChange();
 }
 
+function setHybridSectionCol(key, col){
+  setHybridSectionPlacement(key, col);
+}
+
 function resetHybridColumns(){
+  cv.meta.hybridSectionPlacement = {};
   cv.meta.hybridColumns = {};
   renderHybridColumnControls();
   renderSectionOrderManager();
@@ -2392,6 +2462,11 @@ function toggleHybridCompact(on){
   renderHybridColumnControls();
   renderSectionOrderManager();
   onDataChange();
+}
+
+function hasAnyManualHybridPlacement(){
+  const order = getSectionOrder();
+  return order.some(k=>getRequestedHybridPlacement(k)!=='auto');
 }
 
 function renderHybridColumnControls(){
@@ -2409,21 +2484,33 @@ function renderHybridColumnControls(){
     return;
   }
   const part = partitionHybridCvSections(true);
-  const leftSet = new Set(part.leftKeys);
-  const allBottom = getSectionOrder().filter(isHybridBottomSection);
-  const hasManual = cv.meta.hybridColumns && Object.keys(cv.meta.hybridColumns).length > 0;
+  const allSections = getSectionOrder();
+  const hasManual = hasAnyManualHybridPlacement();
+  const resolvedLabelMap = {
+    full: t('Pleine largeur'),
+    left: t('Gauche'),
+    right: t('Droite')
+  };
   panelEl.innerHTML = '<div class="hybrid-col-panel-head">'
-      + '<span>'+esc(t('Répartition des colonnes du bas (Gauche / Droite) :'))+'</span>'
+      + '<span>'+esc(t('Placement des sections (Mode Hybride) :'))+'</span>'
       + (hasManual ? '<button type="button" class="hybrid-col-btn" onclick="resetHybridColumns()">'+esc(t('Rééquilibrer auto'))+'</button>' : '')
     + '</div>'
     + '<div class="hybrid-col-list">'
-    + allBottom.map(k=>{
+    + allSections.map(k=>{
         const lbl = getSectionDisplayLabel(k);
-        const isLeft = leftSet.has(k);
-        return '<div class="hybrid-col-item">'
-          + '<span>'+esc(lbl)+'</span>'
-          + '<button type="button" class="hybrid-col-btn'+(isLeft?' active':'')+'" onclick="setHybridSectionCol(\''+k+'\',\'left\')" title="'+escAttr(t('Colonne gauche'))+'">'+esc(t('Gauche'))+'</button>'
-          + '<button type="button" class="hybrid-col-btn'+(!isLeft?' active':'')+'" onclick="setHybridSectionCol(\''+k+'\',\'right\')" title="'+escAttr(t('Colonne droite'))+'">'+esc(t('Droite'))+'</button>'
+        const pref = part.requestedPlacements[k] || 'auto';
+        const res = part.resolvedPlacements[k] || 'full';
+        const resLbl = resolvedLabelMap[res] || res;
+        return '<div class="hybrid-col-item" data-section-key="'+escAttr(k)+'">'
+          + '<span class="hybrid-col-item-name">'+esc(lbl)
+            + (pref==='auto' ? '<span class="hybrid-col-auto-hint">('+esc(resLbl)+')</span>' : '')
+          + '</span>'
+          + '<div class="hybrid-placement-group" role="group" aria-label="'+escAttr(lbl)+'">'
+            + '<button type="button" class="hybrid-col-btn'+(pref==='auto'?' active':'')+'" data-placement="auto" onclick="setHybridSectionPlacement(\''+k+'\',\'auto\')" title="'+escAttr(t('Placement automatique')+' ('+resLbl+')')+'">'+esc(t('Auto'))+'</button>'
+            + '<button type="button" class="hybrid-col-btn'+(pref==='full'?' active':'')+'" data-placement="full" onclick="setHybridSectionPlacement(\''+k+'\',\'full\')" title="'+escAttr(t('Afficher sur toute la largeur'))+'">'+esc(t('Pleine largeur'))+'</button>'
+            + '<button type="button" class="hybrid-col-btn'+(pref==='left'?' active':'')+'" data-placement="left" onclick="setHybridSectionPlacement(\''+k+'\',\'left\')" title="'+escAttr(t('Colonne gauche'))+'">'+esc(t('Gauche'))+'</button>'
+            + '<button type="button" class="hybrid-col-btn'+(pref==='right'?' active':'')+'" data-placement="right" onclick="setHybridSectionPlacement(\''+k+'\',\'right\')" title="'+escAttr(t('Colonne droite'))+'">'+esc(t('Droite'))+'</button>'
+          + '</div>'
         + '</div>';
       }).join('')
     + '</div>';
@@ -2435,16 +2522,22 @@ function renderSectionOrderManager(){
   const order = getSectionOrder();
   const isHybrid = !!(cv.meta && cv.meta.hybridCompact);
   const part = isHybrid ? partitionHybridCvSections(true) : null;
-  const leftSet = part ? new Set(part.leftKeys) : null;
+  const cycleNext = { auto:'full', full:'left', left:'right', right:'auto' };
+  const resolvedLabelMap = {
+    full: t('Pleine largeur'),
+    left: t('Gauche'),
+    right: t('Droite')
+  };
   listEl.innerHTML = order.map((key, idx)=>{
     const isCustom = key.indexOf('custom:')===0;
     const label = getSectionDisplayLabel(key);
     let colToggle = '';
-    if(isHybrid && isHybridBottomSection(key)){
-      const isLeft = leftSet.has(key);
-      const nextCol = isLeft ? 'right' : 'left';
-      const badgeTxt = isLeft ? t('Gauche') : t('Droite');
-      colToggle = '<button type="button" class="hybrid-col-btn active" onclick="setHybridSectionCol(\''+key+'\',\''+nextCol+'\')" title="'+escAttr(isLeft?t('Colonne gauche'):t('Colonne droite'))+'">'+esc(badgeTxt)+'</button>';
+    if(isHybrid && part){
+      const pref = part.requestedPlacements[key] || 'auto';
+      const res = part.resolvedPlacements[key] || 'full';
+      const nextPref = cycleNext[pref] || 'auto';
+      const badgeTxt = pref==='auto' ? (t('Auto')+' · '+(resolvedLabelMap[res]||res)) : (resolvedLabelMap[res]||res);
+      colToggle = '<button type="button" class="hybrid-col-btn'+(pref!=='auto'?' active':'')+'" onclick="setHybridSectionPlacement(\''+key+'\',\''+nextPref+'\')" title="'+escAttr(badgeTxt)+'">'+esc(badgeTxt)+'</button>';
     }
     return '<div class="sec-order-chip'+(isCustom?' custom':'')+'" role="listitem">'
       + '<span>'+esc((idx+1)+'. '+label)+'</span>'
@@ -2461,6 +2554,7 @@ function moveSectionOrder(idx, dir){
   if(target<0 || target>=order.length) return;
   const tmp = order[idx]; order[idx] = order[target]; order[target] = tmp;
   cv.sectionOrder = order;
+  renderHybridColumnControls();
   renderSectionOrderManager();
   onDataChange();
 }
@@ -2469,6 +2563,7 @@ function resetSectionOrder(){
   const base = cv.meta.mode==='etudiant' ? DEFAULT_STUDENT_ORDER.slice() : DEFAULT_PRO_ORDER.slice();
   (cv.customSections||[]).forEach(c=>base.push('custom:'+c.id));
   cv.sectionOrder = base;
+  renderHybridColumnControls();
   renderSectionOrderManager();
   onDataChange();
 }
@@ -2536,6 +2631,7 @@ function saveCustomSectionModal(){
   }
   closeCustomSectionModal();
   renderCustomSections();
+  renderHybridColumnControls();
   renderSectionOrderManager();
   onDataChange();
   if(mobileActive){
@@ -2552,7 +2648,10 @@ async function deleteCustomSection(id){
   if(!ok) return;
   cv.customSections = cv.customSections.filter(c=>c.id!==id);
   cv.sectionOrder = (cv.sectionOrder||[]).filter(k=>k!=='custom:'+id);
+  if(cv.meta && cv.meta.hybridSectionPlacement) delete cv.meta.hybridSectionPlacement['custom:'+id];
+  if(cv.meta && cv.meta.hybridColumns) delete cv.meta.hybridColumns['custom:'+id];
   renderCustomSections();
+  renderHybridColumnControls();
   renderSectionOrderManager();
   onDataChange();
   if(mobileActive){ _mLang=null; mobileRefresh(); setMStep(Math.min(mStep, getMobileSteps().length-1), true); }
@@ -3122,6 +3221,7 @@ function setMode(mode){
     cv.sectionOrder = nextBase;
   }
   renderModeButtons();
+  renderHybridColumnControls();
   renderSectionOrderManager();
   onDataChange();
 }
@@ -3424,14 +3524,11 @@ function renderPreview(){
       return block ? wrapBlock(block) : '';
     }).filter(Boolean).join('');
 
-    if(leftHtml && rightHtml){
-      html += '<div class="doc-hybrid-bottom">'
+    if(leftHtml || rightHtml){
+      const bothCols = !!(leftHtml && rightHtml);
+      html += '<div class="doc-hybrid-bottom'+(bothCols?' has-both-cols':'')+'">'
         + '<div class="doc-hybrid-col doc-hybrid-col-left">'+leftHtml+'</div>'
         + '<div class="doc-hybrid-col doc-hybrid-col-right">'+rightHtml+'</div>'
-      + '</div>';
-    } else if(leftHtml || rightHtml){
-      html += '<div class="doc-hybrid-bottom single-col">'
-        + '<div class="doc-hybrid-col">'+(leftHtml || rightHtml)+'</div>'
       + '</div>';
     }
   } else {
@@ -3725,6 +3822,10 @@ function renderATSChecklist(f){
 
 let saveTimer=null, dirty=false;
 function onDataChange(){
+  if(cv.meta && cv.meta.hybridCompact){
+    renderHybridColumnControls();
+    renderSectionOrderManager();
+  }
   renderPreview();
   evalATS();
   scheduleFit();
@@ -4506,7 +4607,7 @@ function emptyCv(theme){
     sectionOrder:DEFAULT_PRO_ORDER.slice(),
     photo:{dataUrl:'',jpegUrl:'',enabled:false,position:'right',shape:'circle',source:'',crop:null,format:'jpeg',quality:0.9,width:0,height:0,byteSize:0},
     offerText:'',
-    meta:{mode:'professionnel',template:'executive',theme:theme||'dark',cvLang:LANG==='en'?'en':'fr',autoFit:true,hybridCompact:false,hybridColumns:{},schemaVersion:SCHEMA_VERSION}
+    meta:{mode:'professionnel',template:'executive',theme:theme||'dark',cvLang:LANG==='en'?'en':'fr',autoFit:true,hybridCompact:false,hybridColumns:{},hybridSectionPlacement:{},schemaVersion:SCHEMA_VERSION}
   };
 }
 
@@ -4610,9 +4711,17 @@ function sanitizeCvData(raw){
       const hc = {};
       Object.keys(src.meta.hybridColumns).forEach(k=>{
         const v = src.meta.hybridColumns[k];
-        if(v==='left' || v==='right') hc[k] = v;
+        if(v==='left' || v==='right') hc[k.slice(0,60)] = v;
       });
       out.meta.hybridColumns = hc;
+    }
+    if(isObj(src.meta.hybridSectionPlacement)){
+      const hp = {};
+      Object.keys(src.meta.hybridSectionPlacement).forEach(k=>{
+        const v = src.meta.hybridSectionPlacement[k];
+        if(v==='auto' || v==='full' || v==='left' || v==='right') hp[k.slice(0,60)] = v;
+      });
+      out.meta.hybridSectionPlacement = hp;
     }
   }
   out.sectionOrder = resolveSectionOrder(out.meta.mode, src.sectionOrder, out.customSections);
@@ -5956,14 +6065,12 @@ function layoutDoc(sc, blocks, photo, extraPt){
   if(cv.meta.hybridCompact){
     const part = partitionDocBlocksForHybrid(blocks);
     y = measureBlockList(part.topBlocks, y, contentW);
-    if(part.leftBlocks.length && part.rightBlocks.length){
+    if(part.leftBlocks.length || part.rightBlocks.length){
       const colGap = 13.5 * sc.p;
       const colW = (contentW - colGap) / 2;
-      const yL = measureBlockList(part.leftBlocks, y, colW);
-      const yR = measureBlockList(part.rightBlocks, y, colW);
+      const yL = part.leftBlocks.length ? measureBlockList(part.leftBlocks, y, colW) : y;
+      const yR = part.rightBlocks.length ? measureBlockList(part.rightBlocks, y, colW) : y;
       y = Math.min(yL, yR);
-    } else if(part.leftBlocks.length || part.rightBlocks.length){
-      y = measureBlockList(part.leftBlocks.concat(part.rightBlocks), y, contentW);
     }
   } else {
     y = measureBlockList(blocks, y, contentW);
@@ -6021,14 +6128,20 @@ function drawDoc(sc, blocks, photo){
   const f = sc.f, s = sc.s;
   const lh = 12.0 * f, listLh = 11.5 * f, subLh = 11.0 * f;
 
-  const pages = [];
-  let ops = [];
+  const pageOps = [[]];
+  let curPage = 0;
+  let ops = pageOps[0];
   let y = H - my;
+
+  function setPage(pIdx){
+    while(pageOps.length <= pIdx) pageOps.push([]);
+    curPage = pIdx;
+    ops = pageOps[curPage];
+  }
 
   function pushNewPage(){
     if(ops.length){
-      pages.push(ops.join('\n'));
-      ops = [];
+      setPage(curPage + 1);
     }
     y = H - my;
   }
@@ -6311,38 +6424,55 @@ function drawDoc(sc, blocks, photo){
   if(cv.meta.hybridCompact){
     const part = partitionDocBlocksForHybrid(blocks);
     y = drawBlockList(part.topBlocks, y, mx, contentW, true, false);
-    if(part.leftBlocks.length && part.rightBlocks.length){
+    if(part.leftBlocks.length || part.rightBlocks.length){
       const colGap = 13.5 * sc.p;
       const colW = (contentW - colGap) / 2;
       const rightX = mx + colW + colGap;
       const leftH = measureEntireColumnHeight(part.leftBlocks, colW);
       const rightH = measureEntireColumnHeight(part.rightBlocks, colW);
       const reqH = 6.75*s + Math.max(leftH, rightH);
-      // break-inside: avoid for the 2-column bottom grid if it crosses a page boundary
+      // break-inside: avoid for the 2-column bottom grid if it crosses a page boundary and fits on a fresh page
       if((y - reqH < my) && reqH < (H - 2*my - 20) && y < H - my - 20){
         pushNewPage();
       }
       y -= 6.75 * s;
-      const splitStartY = y - 2 * s;
-      const yL = drawBlockList(part.leftBlocks, y, mx, colW, false, true);
-      const yR = drawBlockList(part.rightBlocks, y, rightX, colW, false, true);
-      const splitEndY = Math.min(yL, yR) + 2 * s;
-      const divX = mx + colW + colGap / 2;
-      if(splitStartY > splitEndY){
-        drawLine(divX, splitStartY, divX, splitEndY, 0.75, '0.796 0.835 0.882');
+      const splitStartPage = curPage;
+      const splitStartY = y;
+
+      setPage(splitStartPage);
+      y = splitStartY;
+      const yL = part.leftBlocks.length ? drawBlockList(part.leftBlocks, splitStartY, mx, colW, true, true) : splitStartY;
+      const endPageL = curPage;
+
+      setPage(splitStartPage);
+      y = splitStartY;
+      const yR = part.rightBlocks.length ? drawBlockList(part.rightBlocks, splitStartY, rightX, colW, true, true) : splitStartY;
+      const endPageR = curPage;
+
+      if(part.leftBlocks.length && part.rightBlocks.length){
+        const divX = mx + colW + colGap / 2;
+        const maxEndPage = Math.max(endPageL, endPageR);
+        for(let pIdx = splitStartPage; pIdx <= maxEndPage; pIdx++){
+          const topY = (pIdx === splitStartPage) ? (splitStartY - 2 * s) : (H - my - 2 * s);
+          const botL = (pIdx < endPageL) ? my : (pIdx === endPageL ? yL : topY);
+          const botR = (pIdx < endPageR) ? my : (pIdx === endPageR ? yR : topY);
+          const botY = Math.min(botL, botR) + 2 * s;
+          if(topY > botY){
+            setPage(pIdx);
+            drawLine(divX, topY, divX, botY, 0.75, '0.796 0.835 0.882');
+          }
+        }
       }
-      y = Math.min(yL, yR);
-    } else if(part.leftBlocks.length || part.rightBlocks.length){
-      y = drawBlockList(part.leftBlocks.concat(part.rightBlocks), y, mx, contentW, true, false);
+      const finalPage = Math.max(endPageL, endPageR);
+      setPage(finalPage);
+      if(endPageL === endPageR) y = Math.min(yL, yR);
+      else y = (endPageL > endPageR) ? yL : yR;
     }
   } else {
     y = drawBlockList(blocks, y, mx, contentW, true, false);
   }
 
-  if(ops.length || !pages.length){
-    pages.push(ops.join('\n'));
-  }
-  return pages;
+  return pageOps.filter((p, idx) => p.length > 0 || idx === 0).map(p => p.join('\n'));
 }
 
 function assemblePdfBytes(contentStreams, photo){
@@ -6756,11 +6886,12 @@ function buildDocxBytes(fit){
   if(cv.meta.hybridCompact){
     const part = partitionDocBlocksForHybrid(fit.blocks);
     blocksToWordParas(part.topBlocks, CONTENT_TWIP).forEach(p0=>body.push(p0));
-    if(part.leftBlocks.length && part.rightBlocks.length){
+    if(part.leftBlocks.length || part.rightBlocks.length){
       const colTw = Math.floor(CONTENT_TWIP / 2);
       const innerTabTw = colTw - 220;
-      const leftParas = blocksToWordParas(part.leftBlocks, innerTabTw);
-      const rightParas = blocksToWordParas(part.rightBlocks, innerTabTw);
+      const leftParas = part.leftBlocks.length ? blocksToWordParas(part.leftBlocks, innerTabTw) : [wPara('')];
+      const rightParas = part.rightBlocks.length ? blocksToWordParas(part.rightBlocks, innerTabTw) : [wPara('')];
+      const bothCols = !!(part.leftBlocks.length && part.rightBlocks.length);
       body.push('<w:tbl><w:tblPr><w:tblW w:w="'+CONTENT_TWIP+'" w:type="dxa"/>'
         + '<w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar>'
         + '<w:tblBorders>'
@@ -6769,15 +6900,15 @@ function buildDocxBytes(fit){
         + '<w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
         + '<w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
         + '<w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-        + '<w:insideV w:val="single" w:sz="4" w:space="8" w:color="CBD5E1"/>'
+        + (bothCols
+            ? '<w:insideV w:val="single" w:sz="4" w:space="8" w:color="CBD5E1"/>'
+            : '<w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/>')
         + '</w:tblBorders></w:tblPr>'
         + '<w:tblGrid><w:gridCol w:w="'+colTw+'"/><w:gridCol w:w="'+(CONTENT_TWIP-colTw)+'"/></w:tblGrid>'
         + '<w:tr>'
         + '<w:tc><w:tcPr><w:tcW w:w="'+colTw+'" w:type="dxa"/><w:tcMar><w:right w:w="180" w:type="dxa"/></w:tcMar></w:tcPr>'+leftParas.join('')+'</w:tc>'
         + '<w:tc><w:tcPr><w:tcW w:w="'+(CONTENT_TWIP-colTw)+'" w:type="dxa"/><w:tcMar><w:left w:w="180" w:type="dxa"/></w:tcMar></w:tcPr>'+rightParas.join('')+'</w:tc>'
         + '</w:tr></w:tbl>');
-    } else if(part.leftBlocks.length || part.rightBlocks.length){
-      blocksToWordParas(part.leftBlocks.concat(part.rightBlocks), CONTENT_TWIP).forEach(p0=>body.push(p0));
     }
   } else {
     blocksToWordParas(fit.blocks, CONTENT_TWIP).forEach(p0=>body.push(p0));

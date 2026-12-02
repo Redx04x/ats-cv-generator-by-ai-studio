@@ -133,8 +133,18 @@ export interface CvData {
     schemaVersion: number;
     hybridCompact?: boolean;
     hybridColumns?: Record<string, 'left' | 'right'>;
+    hybridSectionPlacement?: Record<string, HybridPlacement>;
   };
 }
+
+export type HybridPlacement = 'auto' | 'full' | 'left' | 'right';
+
+export const ALLOWED_HYBRID_PLACEMENTS = [
+  'auto',
+  'full',
+  'left',
+  'right',
+] as const;
 
 export const ALLOWED_TEMPLATES = [
   'classique',
@@ -514,6 +524,20 @@ export function sanitizeCvData(data: unknown): CvData | null {
       }
       out.meta.hybridColumns = cleanHc;
     }
+    if (
+      m.hybridSectionPlacement &&
+      typeof m.hybridSectionPlacement === 'object' &&
+      !Array.isArray(m.hybridSectionPlacement)
+    ) {
+      const hp = m.hybridSectionPlacement as Record<string, unknown>;
+      const cleanHp: Record<string, HybridPlacement> = {};
+      for (const [k, v] of Object.entries(hp)) {
+        if (v === 'auto' || v === 'full' || v === 'left' || v === 'right') {
+          cleanHp[k.slice(0, 60)] = v;
+        }
+      }
+      out.meta.hybridSectionPlacement = cleanHp;
+    }
   }
 
   out.sectionOrder = resolveSectionOrder(
@@ -594,6 +618,38 @@ export function isCvSectionNonEmpty(cv: CvData, key: string): boolean {
 
 export function estimateHybridSectionLines(cv: CvData, key: string): number {
   if (!isCvSectionNonEmpty(cv, key)) return 0;
+  if (key === 'experiences') {
+    const valid = cv.experiences.filter(
+      (e) => e.poste.trim() || e.entreprise.trim() || e.description.trim()
+    );
+    return (
+      1.5 +
+      valid.reduce((acc, e) => {
+        const descLines = e.description
+          .split('\n')
+          .filter((l) => l.trim()).length;
+        return acc + 2 + Math.max(1, descLines * 1.2);
+      }, 0)
+    );
+  }
+  if (key === 'education') {
+    const valid = cv.education.filter(
+      (e) => e.diplome.trim() || e.etablissement.trim() || e.description.trim()
+    );
+    return 1.5 + valid.length * 2.5;
+  }
+  if (key === 'projects') {
+    const valid = cv.projects.filter(
+      (p) => p.nom.trim() || p.realisations.trim() || p.technologies.trim()
+    );
+    return 1.5 + valid.length * 2.5;
+  }
+  if (key === 'activities') {
+    const valid = cv.activities.filter(
+      (a) => a.fonction.trim() || a.organisation.trim() || a.description.trim()
+    );
+    return 1.5 + valid.length * 2.2;
+  }
   if (key === 'skills') {
     let lines = 1.5; // header
     if (cv.skills.soft.length) lines += Math.max(1, Math.ceil(cv.skills.soft.join(', ').length / 42));
@@ -630,36 +686,109 @@ export function estimateHybridSectionLines(cv: CvData, key: string): number {
 }
 
 /**
- * Partitions non-empty CV sections for the "Hybride Compact (2 colonnes en bas)" template:
- * - Top Zone (100% full width): Experiences, Education (plus Projects/Activities)
- * - Bottom Zone (50% / 50% 2-column grid): Skills, Certifications, Languages, Interests, and Custom sections.
+ * Resolves the user's requested placement preference ('auto' | 'full' | 'left' | 'right')
+ * for a given CV section key, preserving legacy `hybridColumns` ('left' | 'right')
+ * when no newer explicit `hybridSectionPlacement` entry exists.
  */
-export function partitionHybridSections(cv: CvData): {
+export function getRequestedHybridPlacement(
+  cv: CvData,
+  key: string
+): HybridPlacement {
+  const explicit = cv.meta?.hybridSectionPlacement?.[key];
+  if (
+    explicit === 'auto' ||
+    explicit === 'full' ||
+    explicit === 'left' ||
+    explicit === 'right'
+  ) {
+    return explicit;
+  }
+  const legacy = cv.meta?.hybridColumns?.[key];
+  if (legacy === 'left' || legacy === 'right') {
+    return legacy;
+  }
+  return 'auto';
+}
+
+export function setHybridSectionPlacement(
+  cv: CvData,
+  key: string,
+  placement: HybridPlacement
+): void {
+  if (!cv.meta.hybridSectionPlacement || typeof cv.meta.hybridSectionPlacement !== 'object') {
+    cv.meta.hybridSectionPlacement = {};
+  }
+  if (
+    placement === 'auto' ||
+    placement === 'full' ||
+    placement === 'left' ||
+    placement === 'right'
+  ) {
+    cv.meta.hybridSectionPlacement[key] = placement;
+  } else {
+    cv.meta.hybridSectionPlacement[key] = 'auto';
+  }
+}
+
+export function resetHybridSectionPlacements(cv: CvData): void {
+  cv.meta.hybridSectionPlacement = {};
+  cv.meta.hybridColumns = {};
+}
+
+/**
+ * Partitions CV sections for Hybrid Compact Mode:
+ * - Respects explicit `hybridSectionPlacement` ('auto' | 'full' | 'left' | 'right') per section.
+ * - Falls back to legacy `hybridColumns` ('left' | 'right') if no explicit placement is set.
+ * - For 'auto', applies the standard automatic rules:
+ *   * Top Zone (100% full width): Experiences, Education, Projects, Activities
+ *   * Bottom Zone (50% / 50% 2-column grid): Skills, Certifications, Languages, Interests, and Custom sections.
+ */
+export function partitionHybridSections(
+  cv: CvData,
+  includeEmpty = false
+): {
   topKeys: string[];
   leftKeys: string[];
   rightKeys: string[];
   resolvedColumns: Record<string, 'left' | 'right'>;
+  resolvedPlacements: Record<string, 'full' | 'left' | 'right'>;
+  requestedPlacements: Record<string, HybridPlacement>;
 } {
   const order = resolveSectionOrder(cv.meta.mode, cv.sectionOrder, cv.customSections || []);
-  const overrides = cv.meta.hybridColumns || {};
+  const activeKeys = includeEmpty
+    ? order
+    : order.filter((k) => isCvSectionNonEmpty(cv, k));
 
   const topKeys: string[] = [];
   const bottomCandidates: string[] = [];
+  const requestedPlacements: Record<string, HybridPlacement> = {};
+  const resolvedPlacements: Record<string, 'full' | 'left' | 'right'> = {};
+  const resolvedColumns: Record<string, 'left' | 'right'> = {};
 
-  for (const key of order) {
-    if (!isCvSectionNonEmpty(cv, key)) continue;
-    if (isHybridBottomSectionKey(key)) {
+  for (const key of activeKeys) {
+    const pref = getRequestedHybridPlacement(cv, key);
+    requestedPlacements[key] = pref;
+    if (pref === 'full') {
+      topKeys.push(key);
+      resolvedPlacements[key] = 'full';
+    } else if (pref === 'left' || pref === 'right') {
       bottomCandidates.push(key);
     } else {
-      topKeys.push(key);
+      // pref === 'auto'
+      if (isHybridBottomSectionKey(key)) {
+        bottomCandidates.push(key);
+      } else {
+        topKeys.push(key);
+        resolvedPlacements[key] = 'full';
+      }
     }
   }
 
-  // Ensure Experiences and Education always appear in the Top Zone if non-empty
-  const skillsLines = estimateHybridSectionLines(cv, 'skills');
-  const certLines = estimateHybridSectionLines(cv, 'certifications');
-  const langLines = estimateHybridSectionLines(cv, 'languages');
-  const intLines = estimateHybridSectionLines(cv, 'interests');
+  const bottomSet = new Set(bottomCandidates);
+  const skillsLines = bottomSet.has('skills') ? estimateHybridSectionLines(cv, 'skills') : 0;
+  const certLines = bottomSet.has('certifications') ? estimateHybridSectionLines(cv, 'certifications') : 0;
+  const langLines = bottomSet.has('languages') ? estimateHybridSectionLines(cv, 'languages') : 0;
+  const intLines = bottomSet.has('interests') ? estimateHybridSectionLines(cv, 'interests') : 0;
 
   // Default balanced split:
   // Left column: Compétences (or Certifications + Compétences when skills is short and languages+interests is longer)
@@ -671,19 +800,17 @@ export function partitionHybridSections(cv: CvData): {
       ? 'left'
       : 'right';
 
-  const leftKeys: string[] = [];
-  const rightKeys: string[] = [];
-  const resolvedColumns: Record<string, 'left' | 'right'> = {};
   let leftWeight = 0;
   let rightWeight = 0;
 
-  // First pass: assign built-in bottom sections
+  // First pass: assign built-in sections in bottomCandidates and any custom sections with explicit left/right placement
   for (const key of bottomCandidates) {
-    if (key.startsWith('custom:')) continue;
+    const pref = requestedPlacements[key];
+    if (key.startsWith('custom:') && pref === 'auto') continue;
     const w = estimateHybridSectionLines(cv, key);
     let col: 'left' | 'right';
-    if (overrides[key] === 'left' || overrides[key] === 'right') {
-      col = overrides[key];
+    if (pref === 'left' || pref === 'right') {
+      col = pref;
     } else if (key === 'skills') {
       col = 'left';
     } else if (key === 'certifications') {
@@ -692,36 +819,41 @@ export function partitionHybridSections(cv: CvData): {
       col = 'right';
     }
     resolvedColumns[key] = col;
+    resolvedPlacements[key] = col;
     if (col === 'left') {
-      leftKeys.push(key);
       leftWeight += w;
     } else {
-      rightKeys.push(key);
       rightWeight += w;
     }
   }
 
-  // Second pass: assign custom sections (respecting manual override or balancing into shorter column)
+  // Second pass: assign custom sections in 'auto' mode by balancing into shorter column
   for (const key of bottomCandidates) {
-    if (!key.startsWith('custom:')) continue;
+    const pref = requestedPlacements[key];
+    if (!key.startsWith('custom:') || pref !== 'auto') continue;
     const w = estimateHybridSectionLines(cv, key);
-    let col: 'left' | 'right';
-    if (overrides[key] === 'left' || overrides[key] === 'right') {
-      col = overrides[key];
-    } else {
-      col = leftWeight <= rightWeight ? 'left' : 'right';
-    }
+    const col: 'left' | 'right' = leftWeight <= rightWeight ? 'left' : 'right';
     resolvedColumns[key] = col;
+    resolvedPlacements[key] = col;
     if (col === 'left') {
-      leftKeys.push(key);
       leftWeight += w;
     } else {
-      rightKeys.push(key);
       rightWeight += w;
     }
   }
 
-  return { topKeys, leftKeys, rightKeys, resolvedColumns };
+  // Preserve exact relative sectionOrder within leftKeys and rightKeys
+  const leftKeys = bottomCandidates.filter((k) => resolvedColumns[k] === 'left');
+  const rightKeys = bottomCandidates.filter((k) => resolvedColumns[k] === 'right');
+
+  return {
+    topKeys,
+    leftKeys,
+    rightKeys,
+    resolvedColumns,
+    resolvedPlacements,
+    requestedPlacements,
+  };
 }
 
 /* ---------- CV Version Comparison Engine ---------- */

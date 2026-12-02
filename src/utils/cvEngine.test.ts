@@ -9,6 +9,9 @@ import {
   reconstructReadingOrderFromItems,
   parseExtractedCvText,
   partitionHybridSections,
+  getRequestedHybridPlacement,
+  setHybridSectionPlacement,
+  resetHybridSectionPlacements,
   getTemplatePdfTheme,
   computeHybridColumnGeometry,
 } from './cvEngine';
@@ -596,3 +599,244 @@ test('PDF 1-to-1 template theme & hybrid 2-column geometry match live preview CS
   assert.ok(geom.rightXPt > geom.pageWidthPt / 2);
   assert.equal(geom.dividerXPt, +(geom.pageWidthPt / 2).toFixed(2));
 });
+
+test('Flexible Hybrid Section Placement: Auto, Full width, Left, Right, mixed, custom sections, empty sections, ordering, reset, and legacy hybridColumns compatibility', () => {
+  const cv = createEmptyCv();
+  cv.meta.hybridCompact = true;
+  cv.experiences = [
+    {
+      poste: 'Senior Engineer',
+      entreprise: 'TechCorp',
+      ville: 'Paris',
+      dateDebut: '2021',
+      dateFin: '',
+      current: true,
+      description: 'Led core platform architecture.\n- Scaled services to 10M users.',
+    },
+  ];
+  cv.education = [
+    {
+      diplome: 'MSc Computer Science',
+      etablissement: 'École Polytechnique',
+      ville: 'Palaiseau',
+      dateDebut: '2016',
+      dateFin: '2018',
+      specialisation: '',
+      mention: '',
+      description: '',
+    },
+  ];
+  cv.skills = {
+    soft: ['Leadership', 'Mentoring', 'System Design'],
+    tools: ['TypeScript', 'Node.js', 'Kubernetes', 'PostgreSQL', 'Redis'],
+    technical: ['Distributed Systems', 'Observability'],
+  };
+  cv.certifications = [
+    { nom: 'CKA', organisme: 'CNCF', date: '2022', idCert: '', lien: '' },
+  ];
+  cv.projects = [
+    {
+      nom: 'OpenSource CLI',
+      contexte: 'Creator',
+      technologies: 'Rust',
+      realisations: 'Built fast CLI tool.',
+      resultats: '2k stars',
+      lien: '',
+    },
+  ];
+  cv.languages = [
+    { langue: 'Français', niveau: 'Langue maternelle', description: '' },
+    { langue: 'Anglais', niveau: 'C1', description: 'Fluent' },
+  ];
+  // Leave activities empty to verify empty sections are excluded
+  cv.activities = [];
+  cv.interests = ['Running', 'Chess'];
+  cv.customSections = [
+    {
+      id: 'pubs',
+      title: 'Publications',
+      titleEn: 'Publications',
+      type: 'list',
+      content: 'Paper on distributed consensus (2023)',
+      items: [],
+      enabled: true,
+    },
+  ];
+  cv.sectionOrder = [
+    'experiences',
+    'skills',
+    'education',
+    'certifications',
+    'projects',
+    'languages',
+    'activities',
+    'interests',
+    'custom:pubs',
+  ];
+
+  // 1. All sections set to Auto (default)
+  const autoPart = partitionHybridSections(cv);
+  assert.deepEqual(autoPart.topKeys, ['experiences', 'education', 'projects']);
+  assert.deepEqual(autoPart.leftKeys, ['skills', 'custom:pubs']);
+  assert.deepEqual(autoPart.rightKeys, ['certifications', 'languages', 'interests']);
+  // Empty section ('activities') is never present in any zone
+  assert.equal(autoPart.topKeys.includes('activities'), false);
+  assert.equal(autoPart.leftKeys.includes('activities'), false);
+  assert.equal(autoPart.rightKeys.includes('activities'), false);
+  // Every non-empty section appears exactly once
+  const allAutoRendered = [
+    ...autoPart.topKeys,
+    ...autoPart.leftKeys,
+    ...autoPart.rightKeys,
+  ];
+  assert.equal(allAutoRendered.length, 8);
+  assert.equal(new Set(allAutoRendered).size, 8);
+
+  // 2. Every section assigned to Full width
+  for (const key of cv.sectionOrder) {
+    setHybridSectionPlacement(cv, key, 'full');
+  }
+  const allFullPart = partitionHybridSections(cv);
+  assert.deepEqual(allFullPart.topKeys, [
+    'experiences',
+    'skills',
+    'education',
+    'certifications',
+    'projects',
+    'languages',
+    'interests',
+    'custom:pubs',
+  ]);
+  assert.deepEqual(allFullPart.leftKeys, []);
+  assert.deepEqual(allFullPart.rightKeys, []);
+
+  // 3. Every section assigned to Left column
+  for (const key of cv.sectionOrder) {
+    setHybridSectionPlacement(cv, key, 'left');
+  }
+  const allLeftPart = partitionHybridSections(cv);
+  assert.deepEqual(allLeftPart.topKeys, []);
+  assert.deepEqual(allLeftPart.leftKeys, [
+    'experiences',
+    'skills',
+    'education',
+    'certifications',
+    'projects',
+    'languages',
+    'interests',
+    'custom:pubs',
+  ]);
+  assert.deepEqual(allLeftPart.rightKeys, []);
+
+  // 4. Every section assigned to Right column
+  for (const key of cv.sectionOrder) {
+    setHybridSectionPlacement(cv, key, 'right');
+  }
+  const allRightPart = partitionHybridSections(cv);
+  assert.deepEqual(allRightPart.topKeys, []);
+  assert.deepEqual(allRightPart.leftKeys, []);
+  assert.deepEqual(allRightPart.rightKeys, [
+    'experiences',
+    'skills',
+    'education',
+    'certifications',
+    'projects',
+    'languages',
+    'interests',
+    'custom:pubs',
+  ]);
+
+  // 5. Automatic distribution after resetting placements
+  resetHybridSectionPlacements(cv);
+  const afterResetPart = partitionHybridSections(cv);
+  assert.deepEqual(afterResetPart.topKeys, autoPart.topKeys);
+  assert.deepEqual(afterResetPart.leftKeys, autoPart.leftKeys);
+  assert.deepEqual(afterResetPart.rightKeys, autoPart.rightKeys);
+
+  // 6. Mixed placements:
+  // - Move an existing full-width section ('projects') into Right column
+  // - Move an existing full-width section ('education') into Left column
+  // - Move a bottom section ('skills') into Full width
+  // - Move custom section ('custom:pubs') into Full width
+  // - Leave 'experiences', 'certifications', 'languages', 'interests' as Auto
+  setHybridSectionPlacement(cv, 'projects', 'right');
+  setHybridSectionPlacement(cv, 'education', 'left');
+  setHybridSectionPlacement(cv, 'skills', 'full');
+  setHybridSectionPlacement(cv, 'custom:pubs', 'full');
+
+  const mixedPart = partitionHybridSections(cv);
+  assert.deepEqual(mixedPart.topKeys, ['experiences', 'skills', 'custom:pubs']);
+  assert.deepEqual(mixedPart.leftKeys, ['education']);
+  assert.deepEqual(mixedPart.rightKeys, [
+    'certifications',
+    'projects',
+    'languages',
+    'interests',
+  ]);
+
+  // 7. Section ordering is preserved within each zone when sectionOrder changes
+  cv.sectionOrder = [
+    'custom:pubs',
+    'skills',
+    'experiences',
+    'interests',
+    'projects',
+    'certifications',
+    'languages',
+    'education',
+    'activities',
+  ];
+  const reorderedPart = partitionHybridSections(cv);
+  assert.deepEqual(reorderedPart.topKeys, ['custom:pubs', 'skills', 'experiences']);
+  assert.deepEqual(reorderedPart.leftKeys, ['education']);
+  assert.deepEqual(reorderedPart.rightKeys, [
+    'interests',
+    'projects',
+    'certifications',
+    'languages',
+  ]);
+
+  // 8. Saved and restored placement preferences via sanitizeCvData
+  const serialized = JSON.parse(JSON.stringify(cv));
+  const restored = sanitizeCvData(serialized);
+  assert.ok(restored);
+  assert.deepEqual(restored.meta.hybridSectionPlacement, {
+    projects: 'right',
+    education: 'left',
+    skills: 'full',
+    'custom:pubs': 'full',
+  });
+  const restoredPart = partitionHybridSections(restored);
+  assert.deepEqual(restoredPart.topKeys, reorderedPart.topKeys);
+  assert.deepEqual(restoredPart.leftKeys, reorderedPart.leftKeys);
+  assert.deepEqual(restoredPart.rightKeys, reorderedPart.rightKeys);
+
+  // 9. Legacy CV data using `hybridColumns` is preserved when no explicit `hybridSectionPlacement` exists,
+  // and newer explicit `hybridSectionPlacement` takes precedence over legacy `hybridColumns`
+  const legacyCv = sanitizeCvData({
+    ...serialized,
+    meta: {
+      ...serialized.meta,
+      hybridColumns: {
+        certifications: 'left',
+        languages: 'left',
+      },
+      hybridSectionPlacement: {
+        languages: 'full', // explicit preference overrides legacy hybridColumns.languages = 'left'
+      },
+    },
+  });
+  assert.ok(legacyCv);
+  // hybridColumns must not be silently discarded
+  assert.deepEqual(legacyCv.meta.hybridColumns, {
+    certifications: 'left',
+    languages: 'left',
+  });
+  assert.equal(getRequestedHybridPlacement(legacyCv, 'certifications'), 'left');
+  assert.equal(getRequestedHybridPlacement(legacyCv, 'languages'), 'full');
+  assert.equal(getRequestedHybridPlacement(legacyCv, 'interests'), 'auto');
+  const legacyPart = partitionHybridSections(legacyCv);
+  assert.ok(legacyPart.topKeys.includes('languages'));
+  assert.ok(legacyPart.leftKeys.includes('certifications'));
+});
+
