@@ -15,6 +15,14 @@ import {
   getTemplatePdfTheme,
   computeHybridColumnGeometry,
   computePdfHeaderAlignment,
+  FIT_SAFETY_PT,
+  MIN_FIT_FONT_SCALE,
+  MIN_FIT_SPACE_SCALE,
+  MIN_FIT_PAD_SCALE,
+  fitScaleAt,
+  findFitT,
+  getPdfSectionHeadingHeight,
+  simulatePdfPageBreakCount,
 } from './cvEngine';
 
 test('backward compatibility: sanitizes legacy v1/v2 CV data without losing fields', () => {
@@ -908,5 +916,155 @@ test('PDF Header Vertical Alignment: complete personal info block midpoint match
   assert.ok(Math.abs(noPhoto.nameStartTy - (yTop - 17 * 0.88)) < 0.001);
   assert.ok(noPhoto.hdrRuleY < noPhoto.textVisualBottom);
 });
+
+test('Progressive 1-page A4 auto-fit: optimizes spacing/margins before shrinking fonts and enforces readable minimum font floor', () => {
+  const sc0 = fitScaleAt(0);
+  assert.deepEqual(sc0, { f: 1, s: 1, p: 1 });
+
+  // Stage 1 (t <= 0.35): spacing and padding shrink while font stays at 100%
+  const sc20 = fitScaleAt(0.2);
+  assert.equal(sc20.f, 1);
+  assert.ok(sc20.s < 1);
+  assert.ok(sc20.p < 1);
+
+  const sc35 = fitScaleAt(0.35);
+  assert.equal(sc35.f, 1);
+  assert.ok(sc35.s <= 0.31);
+  assert.ok(sc35.p < 0.72);
+
+  // Stage 2 & 3: padding bottoms at MIN_FIT_PAD_SCALE, font scales cleanly down to MIN_FIT_FONT_SCALE
+  const sc50 = fitScaleAt(0.5);
+  assert.equal(sc50.p, MIN_FIT_PAD_SCALE);
+  assert.ok(sc50.f < 1 && sc50.f > MIN_FIT_FONT_SCALE);
+
+  const scMax = fitScaleAt(1);
+  assert.equal(scMax.f, MIN_FIT_FONT_SCALE);
+  assert.equal(scMax.s, MIN_FIT_SPACE_SCALE);
+  assert.equal(scMax.p, MIN_FIT_PAD_SCALE);
+
+  // findFitT returns ok=true with exact sufficient compression, and ok=false without violating min font threshold
+  const tightFit = findFitT((sc) => sc.s > 0.5 || sc.f > 0.92);
+  assert.equal(tightFit.ok, true);
+  assert.ok(fitScaleAt(tightFit.t).f >= MIN_FIT_FONT_SCALE);
+
+  const impossibleFit = findFitT(() => true);
+  assert.equal(impossibleFit.ok, false);
+  assert.equal(impossibleFit.t, 1);
+  assert.equal(fitScaleAt(impossibleFit.t).f, MIN_FIT_FONT_SCALE);
+});
+
+test('PDF layoutDoc vs drawDoc parity: near-threshold single-page CV, corporate heading, hybrid empty-topBlocks, and overflow fallback', () => {
+  const H = 841.89;
+  const sc = fitScaleAt(0.25); // f=1, s=0.5, p=0.775
+  const my = 39.69 * sc.p;
+  const minY = my + FIT_SAFETY_PT;
+
+  // 1. Regression check: near-threshold final block that fits strictly above minY MUST stay 1 page
+  // (previously triggered a false page 2 due to double-counted 6.75*s gap)
+  const startY = H - my - 80;
+  const headH = getPdfSectionHeadingHeight(sc, { secHeadBg: null });
+  // Construct 5 blocks whose total height puts measureEndY right at minY + 0.5pt
+  const availSpan = startY - (minY + 0.5);
+  const blockCount = 5;
+  const totalTopGaps = (blockCount - 1) * 6.75 * sc.s;
+  const bodyPerBlock = (availSpan - blockCount * headH - totalTopGaps) / blockCount;
+  const blocks = Array.from({ length: blockCount }, (_, i) => ({
+    title: `SECTION ${i + 1}`,
+    groupHeights: [bodyPerBlock],
+  }));
+
+  const simStandard = simulatePdfPageBreakCount({
+    startY,
+    pageHeight: H,
+    my,
+    sc,
+    theme: { secHeadBg: null },
+    hybridCompact: false,
+    topBlocks: blocks,
+    leftBlocks: [],
+    rightBlocks: [],
+  });
+  assert.equal(simStandard.layoutOk, true);
+  assert.equal(simStandard.pageCount, 1);
+  assert.ok(Math.abs(simStandard.measureEndY - simStandard.drawEndY) < 0.001);
+
+  // 2. Corporate template heading height parity (secHeadBg != null)
+  const corpHeadH = getPdfSectionHeadingHeight(sc, { secHeadBg: '0.945 0.961 0.976' });
+  assert.ok(corpHeadH > headH - 2 && corpHeadH !== headH);
+  const corpBodyPerBlock = (availSpan - blockCount * corpHeadH - totalTopGaps) / blockCount;
+  const corpBlocks = Array.from({ length: blockCount }, (_, i) => ({
+    title: `CORP ${i + 1}`,
+    groupHeights: [corpBodyPerBlock],
+  }));
+  const simCorp = simulatePdfPageBreakCount({
+    startY,
+    pageHeight: H,
+    my,
+    sc,
+    theme: { secHeadBg: '0.945 0.961 0.976' },
+    hybridCompact: false,
+    topBlocks: corpBlocks,
+    leftBlocks: [],
+    rightBlocks: [],
+  });
+  assert.equal(simCorp.layoutOk, true);
+  assert.equal(simCorp.pageCount, 1);
+  assert.ok(Math.abs(simCorp.measureEndY - simCorp.drawEndY) < 0.001);
+
+  // 3. Hybrid Compact Mode with topBlocks AND with empty topBlocks (all sections in columns)
+  const simHybridStd = simulatePdfPageBreakCount({
+    startY,
+    pageHeight: H,
+    my,
+    sc,
+    theme: { secHeadBg: null },
+    hybridCompact: true,
+    topBlocks: [{ title: 'EXP', groupHeights: [160, 140] }],
+    leftBlocks: [{ title: 'SKILLS', groupHeights: [120] }],
+    rightBlocks: [
+      { title: 'CERTS', groupHeights: [55] },
+      { title: 'LANGS', groupHeights: [55] },
+      { title: 'INTERESTS', groupHeights: [35] },
+    ],
+  });
+  assert.equal(simHybridStd.layoutOk, true);
+  assert.equal(simHybridStd.pageCount, 1);
+  assert.ok(Math.abs(simHybridStd.measureEndY - simHybridStd.drawEndY) < 0.001);
+
+  const simHybridNoTop = simulatePdfPageBreakCount({
+    startY,
+    pageHeight: H,
+    my,
+    sc,
+    theme: { secHeadBg: null },
+    hybridCompact: true,
+    topBlocks: [],
+    leftBlocks: [{ title: 'LEFT', groupHeights: [300] }],
+    rightBlocks: [{ title: 'RIGHT', groupHeights: [280] }],
+  });
+  assert.equal(simHybridNoTop.layoutOk, true);
+  assert.equal(simHybridNoTop.pageCount, 1);
+  assert.ok(Math.abs(simHybridNoTop.measureEndY - simHybridNoTop.drawEndY) < 0.001);
+
+  // 4. Genuine overflow gracefully spans 2 pages when content exceeds page capacity
+  const overflowBlocks = Array.from({ length: 12 }, (_, i) => ({
+    title: `OVERFLOW ${i + 1}`,
+    groupHeights: [75],
+  }));
+  const simOverflow = simulatePdfPageBreakCount({
+    startY,
+    pageHeight: H,
+    my,
+    sc: fitScaleAt(1),
+    theme: { secHeadBg: null },
+    hybridCompact: false,
+    topBlocks: overflowBlocks,
+    leftBlocks: [],
+    rightBlocks: [],
+  });
+  assert.equal(simOverflow.layoutOk, false);
+  assert.equal(simOverflow.pageCount, 2);
+});
+
 
 

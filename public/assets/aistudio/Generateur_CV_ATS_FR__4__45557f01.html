@@ -436,7 +436,7 @@ textarea{resize:vertical;min-height:60px;line-height:1.4;font-family:inherit;}
 .doc-entry-row{display:flex;justify-content:space-between;gap:10px;font-size:calc(9.2pt * var(--cv-font-scale));font-weight:700;color:#0f172a;}
 .doc-entry-sub{font-size:calc(8.7pt * var(--cv-font-scale));font-style:italic;color:#475569;margin-bottom:2px;}
 .doc-list{margin:calc(3px * var(--cv-space-scale)) 0 0 15px;padding:0;}
-.doc-list li{font-size:calc(8.7pt * var(--cv-font-scale));line-height:1.32;color:#1e293b;margin-bottom:2px;}
+.doc-list li{font-size:calc(8.7pt * var(--cv-font-scale));line-height:1.32;color:#1e293b;margin-bottom:calc(2px * var(--cv-space-scale));}
 .doc-sublist{margin:calc(2px * var(--cv-space-scale)) 0 calc(2px * var(--cv-space-scale)) 13px;list-style-type:circle;}
 .doc-sublist li{font-size:calc(8.3pt * var(--cv-font-scale));color:#334155;}
 .doc-skills-cat{margin-bottom:calc(4px * var(--cv-space-scale));font-size:calc(8.7pt * var(--cv-font-scale));color:#1e293b;line-height:1.4;}
@@ -1707,6 +1707,7 @@ const I18N_EN = {
 " (en partie)": " (partly)",
 "Dans Word, la fin du contenu risque de passer sur une 2e page.": "In Word, the end of the content may spill onto a 2nd page.",
 "Dans le PDF, la fin du contenu sera coupée.": "In the PDF, the end of the content will be cut off.",
+"Le contenu dépassant la 1re page sera automatiquement placé sur une 2e page dans le PDF.": "Content exceeding the first page will automatically be placed onto a second page in the PDF.",
 "Sections concernées : {0}": "Affected sections: {0}",
 "Continuer quand même ?": "Continue anyway?",
 "La génération directe du PDF a échoué. Ouverture de l'impression du navigateur à la place.": "Direct PDF generation failed. Opening the browser print dialog instead.",
@@ -3552,13 +3553,25 @@ function syncHeaderPhotoAlignment(){
    AJUSTEMENT AUTOMATIQUE SUR UNE PAGE (aperçu, PDF et Word)
    ========================================================================= */
 const FIT_SAFETY_PT = 4;
+const MIN_FIT_FONT_SCALE = 0.78;
+const MIN_FIT_SPACE_SCALE = 0.25;
+const MIN_FIT_PAD_SCALE = 0.55;
+let lastFitT = 0;
 let lastFitScale = {font:1, space:1, pad:1};
 let fitTimer = null;
 
 function fitScaleAt(t){
-  const s = 1 - 0.65 * Math.min(1, t*2);
-  const p = 1 - 0.55 * Math.min(1, t*1.6);
-  const f = 1 - 0.38 * Math.max(0, (t-0.25)/0.75);
+  const clamped = Math.max(0, Math.min(1, Number.isFinite(t) ? t : 0));
+  // Stage 1 (t: 0 -> 0.35): optimize vertical spacing s first & start margin trim p with f=1 (100% font size)
+  // Stage 2 (t: 0.35 -> 0.50): complete margin/padding optimization p=0.55 before significant font shrink
+  // Stage 3 (t: 0.35 -> 1.00): controlled font scaling down to MIN_FIT_FONT_SCALE (0.78 = ~6.8pt body)
+  const s = clamped <= 0.35
+    ? 1 - 0.70 * (clamped / 0.35)
+    : 0.30 - (0.30 - MIN_FIT_SPACE_SCALE) * Math.min(1, (clamped - 0.35) / 0.65);
+  const p = 1 - (1 - MIN_FIT_PAD_SCALE) * Math.min(1, clamped / 0.50);
+  const f = clamped <= 0.35
+    ? 1
+    : 1 - (1 - MIN_FIT_FONT_SCALE) * ((clamped - 0.35) / 0.65);
   return {f:+f.toFixed(3), s:+s.toFixed(3), p:+p.toFixed(3)};
 }
 function findFitT(over){
@@ -3596,31 +3609,46 @@ function fitPreviewToOnePage(){
   const afToggle = document.getElementById('autofit-toggle');
   if(afToggle) afToggle.checked = autoFitOn;
 
+  const blocks = typeof buildDocBlocks==='function' ? buildDocBlocks() : null;
+  const photo = typeof getPhotoImgInfo==='function' ? getPhotoImgInfo() : null;
+
   if(!autoFitOn){
     applyFitScale(target, 1, 1, 1);
+    lastFitT = 0;
     lastFitScale = {font:1, space:1, pad:1};
-    const isOver = target.scrollHeight > pageHeightPx + 2;
+    const domOver = target.scrollHeight > Math.ceil(pageHeightPx) + 1;
+    const pdfLay = (blocks && typeof layoutDoc==='function') ? layoutDoc({f:1,s:1,p:1}, blocks, photo, 0) : null;
+    const isOver = domOver || !!(pdfLay && !pdfLay.ok);
     target.classList.toggle('overflowing', isOver);
-    updateFitIndicator(isOver);
+    updateFitIndicator(isOver, pdfLay ? {sc:{f:1,s:1,p:1}, ok:pdfLay.ok, cut:pdfLay.cut, blocks, photo} : null);
     if(typeof updatePreviewScale==='function') updatePreviewScale();
     return;
   }
 
-  const over = sc => { applyFitScale(target, sc.f, sc.s, sc.p); return target.scrollHeight > pageHeightPx + 1; };
+  const over = sc => {
+    applyFitScale(target, sc.f, sc.s, sc.p);
+    if(target.scrollHeight > Math.ceil(pageHeightPx) + 1) return true;
+    if(blocks && typeof layoutDoc==='function' && !layoutDoc(sc, blocks, photo, 0).ok) return true;
+    return false;
+  };
   const r = findFitT(over);
   const sc = fitScaleAt(r.t);
   applyFitScale(target, sc.f, sc.s, sc.p);
+  lastFitT = r.ok ? r.t : 1;
   lastFitScale = {font:sc.f, space:sc.s, pad:sc.p};
+  const pdfLay = (blocks && typeof layoutDoc==='function') ? layoutDoc(sc, blocks, photo, 0) : null;
   target.classList.toggle('overflowing', !r.ok);
-  updateFitIndicator(!r.ok);
+  updateFitIndicator(!r.ok, pdfLay ? {sc, ok:pdfLay.ok, cut:pdfLay.cut, blocks, photo} : null);
   if(typeof updatePreviewScale==='function') updatePreviewScale();
 }
 
-function updateFitIndicator(htmlOver){
+function updateFitIndicator(htmlOver, precomputedExp){
   const el = document.getElementById('fit-note');
   const badge = document.getElementById('prev-page-badge');
-  let exp = null;
-  try{ exp = computeExportFit(0); }catch(e){ exp = null; }
+  let exp = precomputedExp || null;
+  if(!exp){
+    try{ exp = computeExportFit(0); }catch(e){ exp = null; }
+  }
   const autoFitOn = cv.meta.autoFit !== false;
   const over = !!htmlOver || !!(exp && !exp.ok);
   const atDefault = lastFitScale.font>=0.999 && lastFitScale.space>=0.999 && lastFitScale.pad>=0.999;
@@ -5969,8 +5997,11 @@ function measureEntryGroupHeight(group, colW, sc, fonts){
       const indent = (isSub?21:11)*f;
       const sz = (isSub?8.3:8.7)*f;
       const step = isSub ? subLh : listLh;
-      const lines = wrapPdfLines(it.text, F_REG, sz, Math.max(40, colW - indent));
-      h += lines.length * step + (isSub?1.0:1.5)*s;
+      const availW = Math.max(40, colW - indent);
+      const lineCount = (it.boldPrefix && it.suffix !== undefined)
+        ? wrapLabelValLines(it.boldPrefix, it.suffix, F_BOLD, F_REG, sz, availW).lines.length
+        : wrapPdfLines(it.text, F_REG, sz, availW).length;
+      h += lineCount * step + (isSub?1.0:1.5)*s;
     } else if(it.k==='labelval'){
       const sz = 8.7*f;
       const wrapped = wrapLabelValLines(it.label, it.val, F_BOLD, F_REG, sz, colW);
@@ -5978,6 +6009,12 @@ function measureEntryGroupHeight(group, colW, sc, fonts){
     }
   });
   return h;
+}
+
+function getPdfSectionHeadingHeight(sc, theme){
+  return (theme && theme.secHeadBg)
+    ? (11.5 * sc.f + 4.5 * sc.s)
+    : (9.8 * sc.f + 2.5 * sc.s + 4.5 * sc.s);
 }
 
 function computePdfHeaderAlignment(opts){
@@ -6076,12 +6113,13 @@ function layoutDoc(sc, blocks, photo, extraPt){
   y = hdrAlign.nextY;
 
   const cut = [];
-  function measureBlockList(list, startY, colW){
+  const secHeadH = getPdfSectionHeadingHeight(sc, theme);
+  function measureBlockList(list, startY, colW, isColumnTop){
     let cy = startY;
     list.forEach((b, bIdx)=>{
       const secStart = cy;
-      const headH = (bIdx===0 && startY !== y ? 0 : 6.75*s) + 9.8*f + 2.5*s + 4.5*s;
-      cy -= headH;
+      const topGap = (isColumnTop && bIdx===0) ? 0 : 6.75*s;
+      cy -= topGap + secHeadH;
       const bodyStart = cy;
       const groups = splitBlockIntoEntryGroups(b.items);
       groups.forEach((g, gIdx)=>{
@@ -6097,16 +6135,17 @@ function layoutDoc(sc, blocks, photo, extraPt){
 
   if(cv.meta.hybridCompact){
     const part = partitionDocBlocksForHybrid(blocks);
-    y = measureBlockList(part.topBlocks, y, contentW);
+    y = measureBlockList(part.topBlocks, y, contentW, true);
     if(part.leftBlocks.length || part.rightBlocks.length){
+      if(part.topBlocks.length > 0) y -= 6.75 * s;
       const colGap = 13.5 * sc.p;
       const colW = (contentW - colGap) / 2;
-      const yL = part.leftBlocks.length ? measureBlockList(part.leftBlocks, y, colW) : y;
-      const yR = part.rightBlocks.length ? measureBlockList(part.rightBlocks, y, colW) : y;
+      const yL = part.leftBlocks.length ? measureBlockList(part.leftBlocks, y, colW, true) : y;
+      const yR = part.rightBlocks.length ? measureBlockList(part.rightBlocks, y, colW, true) : y;
       y = Math.min(yL, yR);
     }
   } else {
-    y = measureBlockList(blocks, y, contentW);
+    y = measureBlockList(blocks, y, contentW, true);
   }
 
   return {ok: y >= minY, endY:y, minY, cut};
@@ -6118,16 +6157,13 @@ function computeExportFit(extraPt){
   if(cv.meta.autoFit === false){
     const sc = {f:1, s:1, p:1};
     const lay = layoutDoc(sc, blocks, photo, extraPt);
-    return {sc, ok:lay.ok, cut:lay.cut, blocks, photo};
+    return {sc, ok:lay.ok, cut:lay.cut, endY:lay.endY, minY:lay.minY, blocks, photo};
   }
   const r = findFitT(sc => !layoutDoc(sc, blocks, photo, extraPt).ok);
-  const pdfSc = fitScaleAt(r.t);
-  // Synchronize with live preview scale if preview computed a tighter scale
-  const domSc = (lastFitScale && lastFitScale.font < pdfSc.f)
-    ? {f:lastFitScale.font, s:lastFitScale.space, p:lastFitScale.pad}
-    : pdfSc;
-  const lay = layoutDoc(domSc, blocks, photo, extraPt);
-  return {sc:domSc, ok:lay.ok, cut:lay.cut, blocks, photo};
+  const unifiedT = (extraPt===0 && typeof lastFitT==='number' && lastFitT > r.t) ? lastFitT : r.t;
+  const pdfSc = fitScaleAt(unifiedT);
+  const lay = layoutDoc(pdfSc, blocks, photo, extraPt);
+  return {sc:pdfSc, ok:lay.ok, cut:lay.cut, endY:lay.endY, minY:lay.minY, blocks, photo};
 }
 
 async function confirmOverflowExport(kind){
@@ -6292,9 +6328,8 @@ function drawDoc(sc, blocks, photo){
     });
   }
 
-  y = hdrRuleY;
-  drawLine(mx, y, W-mx, y, theme.hdrRuleWidth, theme.hdrRuleColor);
-  y -= 6.75*s;
+  drawLine(mx, hdrRuleY, W-mx, hdrRuleY, theme.hdrRuleWidth, theme.hdrRuleColor);
+  y = hdrAlign.nextY;
 
   function drawSectionHeading(title, cy, colX, colW){
     if(theme.secHeadBg){
@@ -6412,9 +6447,10 @@ function drawDoc(sc, blocks, photo){
     return cy;
   }
 
+  const secHeadH = getPdfSectionHeadingHeight(sc, theme);
+
   function drawBlockList(list, startY, colX, colW, allowPageBreak, isColumnTop){
     let cy = startY;
-    const secHeadH = 6.75*s + 9.8*f + 2.5*s + 4.5*s;
     list.forEach((b, bIdx)=>{
       const groups = splitBlockIntoEntryGroups(b.items);
       const firstGroupH = groups.length ? measureEntryGroupHeight(groups[0], colW, sc, fonts) : 0;
@@ -6444,7 +6480,6 @@ function drawDoc(sc, blocks, photo){
 
   function measureEntireColumnHeight(list, colW){
     let total = 0;
-    const secHeadH = 9.8*f + 2.5*s + 4.5*s;
     list.forEach((b, bIdx)=>{
       if(bIdx > 0) total += 6.75*s;
       total += secHeadH;
@@ -6459,19 +6494,21 @@ function drawDoc(sc, blocks, photo){
 
   if(cv.meta.hybridCompact){
     const part = partitionDocBlocksForHybrid(blocks);
-    y = drawBlockList(part.topBlocks, y, mx, contentW, true, false);
+    y = drawBlockList(part.topBlocks, y, mx, contentW, true, true);
     if(part.leftBlocks.length || part.rightBlocks.length){
       const colGap = 13.5 * sc.p;
       const colW = (contentW - colGap) / 2;
       const rightX = mx + colW + colGap;
       const leftH = measureEntireColumnHeight(part.leftBlocks, colW);
       const rightH = measureEntireColumnHeight(part.rightBlocks, colW);
-      const reqH = 6.75*s + Math.max(leftH, rightH);
+      const gapBeforeHybrid = part.topBlocks.length > 0 ? 6.75 * s : 0;
+      const reqH = gapBeforeHybrid + Math.max(leftH, rightH);
       // break-inside: avoid for the 2-column bottom grid if it crosses a page boundary and fits on a fresh page
       if((y - reqH < my) && reqH < (H - 2*my - 20) && y < H - my - 20){
         pushNewPage();
+      } else {
+        y -= gapBeforeHybrid;
       }
-      y -= 6.75 * s;
       const splitStartPage = curPage;
       const splitStartY = y;
 
@@ -6505,7 +6542,7 @@ function drawDoc(sc, blocks, photo){
       else y = (endPageL > endPageR) ? yL : yR;
     }
   } else {
-    y = drawBlockList(blocks, y, mx, contentW, true, false);
+    y = drawBlockList(blocks, y, mx, contentW, true, true);
   }
 
   return pageOps.filter((p, idx) => p.length > 0 || idx === 0).map(p => p.join('\n'));
@@ -6760,16 +6797,16 @@ function buildDocxBytes(fit){
   const RULE    = tpl==='moderne' ? '1E3A8A' : (tpl==='etudiant' ? '94A3B8' : (tpl==='executive'||tpl==='ats-minimal' ? 'CBD5E1' : '111827'));
 
   const W_TWIP = 11906, H_TWIP = 16838;
-  const MX = Math.round(850 * sc.p), MY = Math.round(794 * sc.p);
+  const MX = Math.round(907 * sc.p), MY = Math.round(794 * sc.p);
   const CONTENT_TWIP = W_TWIP - 2*MX;
-  const LINE_TWIP = Math.round(256 * f);
+  const LINE_TWIP = Math.round(240 * f);
 
   const hp = pt => Math.max(12, Math.round(pt * 2 * f));
   const tw = pt => Math.max(0, Math.round(pt * 20 * s));
 
   function wRun(text, opts){
     opts = opts || {};
-    const sz = hp(opts.pt || 10);
+    const sz = hp(opts.pt || 9.0);
     const col = opts.color || BODY;
     return '<w:r><w:rPr>'
       + '<w:rFonts w:ascii="'+FONT+'" w:hAnsi="'+FONT+'" w:cs="'+FONT+'"/>'
@@ -6808,27 +6845,27 @@ function buildDocxBytes(fit){
   const hdrFill = tpl==='corporate' ? 'F1F5F9' : null;
 
   const hdrParas = [];
-  hdrParas.push(wPara(wRun(nameStr, {pt:19.5, bold:true, color:ACCENT}), {
+  hdrParas.push(wPara(wRun(nameStr, {pt:17.0, bold:true, color:ACCENT}), {
     align: centerHdr ? 'center' : 'left',
     after: 2,
-    lineTwip: Math.round(380*f),
+    lineTwip: Math.round(350*f),
     fillHex: hdrFill
   }));
   if((p.jobTitle||'').trim()){
     hdrParas.push(wPara(wRun(p.jobTitle.trim(), {
-      pt:11.2, bold:!isClassicLikeDocx&&tpl!=='executive', italic:isClassicLikeDocx||tpl==='executive',
+      pt:10.5, bold:!isClassicLikeDocx&&tpl!=='executive', italic:isClassicLikeDocx||tpl==='executive',
       color: tpl==='moderne' ? ACCENT : MUTED
     }), {align: centerHdr?'center':'left', after: 2, fillHex: hdrFill}));
   }
   if(metaStr){
-    hdrParas.push(wPara(wRun(metaStr, {pt:9.0, color:MUTED}), {
+    hdrParas.push(wPara(wRun(metaStr, {pt:8.5, color:MUTED}), {
       align: centerHdr?'center':'left',
       after: hasPhoto ? 2 : 5,
       borderBottom: (!hasPhoto && tpl!=='ats-minimal') ? {sz: tpl==='moderne'?12:6, color:RULE} : null,
       fillHex: hdrFill
     }));
   } else if(!hasPhoto && tpl!=='ats-minimal'){
-    hdrParas[hdrParas.length-1] = wPara(wRun((p.jobTitle||'').trim() || nameStr, {pt:11.2, bold:true, color:ACCENT}), {
+    hdrParas[hdrParas.length-1] = wPara(wRun((p.jobTitle||'').trim() || nameStr, {pt:10.5, bold:true, color:ACCENT}), {
       align: centerHdr?'center':'left', after:5, borderBottom:{sz:tpl==='moderne'?12:6, color:RULE}, fillHex:hdrFill
     });
   }
@@ -6871,8 +6908,8 @@ function buildDocxBytes(fit){
   function blocksToWordParas(blockList, tabW){
     const out = [];
     blockList.forEach(b=>{
-      out.push(wPara(wRun(b.title, {pt:10.3, bold:true, color:ACCENT}), {
-        before: 7, after: 3,
+      out.push(wPara(wRun(b.title, {pt:9.8, bold:true, color:ACCENT}), {
+        before: 5.5, after: 2.5,
         borderBottom: {sz:4, color:RULE},
         fillHex: tpl==='corporate' ? 'F8FAFC' : null,
         keepNext: true
@@ -6880,39 +6917,39 @@ function buildDocxBytes(fit){
       b.items.forEach(it=>{
         if(it.k==='gap') return;
         if(it.k==='row'){
-          const rightRun = it.right ? '<w:r><w:tab/></w:r>' + wRun(it.right, {pt: it.normalRight?9.6:9.3, bold:!it.normalRight, color: it.normalRight?MUTED:BODY}) : '';
-          out.push(wPara(wRun(it.left, {pt:10.2, bold:true, color:BODY}) + rightRun, {
-            before: 3, after: 1, rightTab: !!it.right, tabPos: tabW, keepNext: true
+          const rightRun = it.right ? '<w:r><w:tab/></w:r>' + wRun(it.right, {pt: it.normalRight?8.7:9.2, bold:!it.normalRight, color: it.normalRight?MUTED:BODY}) : '';
+          out.push(wPara(wRun(it.left, {pt:it.isLang?8.7:9.2, bold:true, color:BODY}) + rightRun, {
+            before: 2.5, after: 1, rightTab: !!it.right, tabPos: tabW, keepNext: true
           }));
         }
         else if(it.k==='sub'){
-          out.push(wPara(wRun(it.text, {pt:9.5, color:MUTED}), {after: 1.5, keepNext:true}));
+          out.push(wPara(wRun(it.text, {pt:8.7, italic:true, color:MUTED}), {after: 1.2, keepNext:true}));
         }
         else if(it.k==='italic'){
-          out.push(wPara(wRun(it.text, {pt:9.5, italic:true, color:BODY}), {after: 1.5}));
+          out.push(wPara(wRun(it.text, {pt:8.7, italic:true, color:BODY}), {after: 1.2}));
         }
         else if(it.k==='muted'){
-          out.push(wPara(wRun(it.text, {pt:9.2, color:MUTED}), {after: 1.5}));
+          out.push(wPara(wRun(it.text, {pt:8.3, color:MUTED}), {after: 1.2}));
         }
         else if(it.k==='para'){
           String(it.text||'').split('\n').filter(x=>x.trim()).forEach(ln=>{
-            out.push(wPara(wRun(ln.trim(), {pt:9.8, color:BODY}), {after: 2}));
+            out.push(wPara(wRun(ln.trim(), {pt:8.7, color:BODY}), {after: 1.5}));
           });
         }
         else if(it.k==='bullet' || it.k==='subbullet'){
           const isSub = it.k==='subbullet';
           const marker = isSub ? '–  ' : '•  ';
-          const pt = isSub ? 9.3 : 9.8;
-          const leftTw = Math.round((isSub?420:220)*f);
-          const hangTw = Math.round((isSub?180:160)*f);
+          const pt = isSub ? 8.3 : 8.7;
+          const leftTw = Math.round((isSub?400:210)*f);
+          const hangTw = Math.round((isSub?170:150)*f);
           out.push(wPara(wRun(marker, {pt, color:BODY}) + wRun(it.text, {pt, color:BODY}), {
-            after: isSub ? 0.6 : 1,
+            after: isSub ? 0.5 : 1,
             indentLeft: leftTw,
             hanging: hangTw
           }));
         }
         else if(it.k==='labelval'){
-          out.push(wPara(wRun(it.label, {pt:9.8, bold:true, color:BODY}) + wRun(it.val, {pt:9.8, color:BODY}), {after: 2}));
+          out.push(wPara(wRun(it.label, {pt:8.7, bold:true, color:BODY}) + wRun(it.val, {pt:8.7, color:BODY}), {after: 1.5}));
         }
       });
     });

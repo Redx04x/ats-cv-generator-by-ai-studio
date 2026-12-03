@@ -3336,5 +3336,220 @@ export function computePdfHeaderAlignment(
   };
 }
 
+export const FIT_SAFETY_PT = 4;
+export const MIN_FIT_FONT_SCALE = 0.78;
+export const MIN_FIT_SPACE_SCALE = 0.25;
+export const MIN_FIT_PAD_SCALE = 0.55;
+
+export interface FitScale {
+  f: number;
+  s: number;
+  p: number;
+}
+
+/**
+ * Progressive 1-page A4 optimization curve:
+ * - Stage 1 (t: 0 -> 0.35): reduce vertical spacing s (1 -> 0.30) and begin margin trim p while keeping font size f = 1.0 (100%).
+ * - Stage 2 (t: 0.35 -> 0.50): reach optimal compact margins p = 0.55 and spacing s = 0.288 while gently easing f.
+ * - Stage 3 (t: 0.50 -> 1.00): scale font f smoothly down to MIN_FIT_FONT_SCALE (0.78 = ~6.8pt body), preserving readability.
+ */
+export function fitScaleAt(t: number): FitScale {
+  const clamped = Math.max(0, Math.min(1, Number.isFinite(t) ? t : 0));
+  const s =
+    clamped <= 0.35
+      ? 1 - 0.7 * (clamped / 0.35)
+      : 0.3 - (0.3 - MIN_FIT_SPACE_SCALE) * Math.min(1, (clamped - 0.35) / 0.65);
+  const p = 1 - (1 - MIN_FIT_PAD_SCALE) * Math.min(1, clamped / 0.5);
+  const f =
+    clamped <= 0.35
+      ? 1
+      : 1 - (1 - MIN_FIT_FONT_SCALE) * ((clamped - 0.35) / 0.65);
+  return {
+    f: +f.toFixed(3),
+    s: +s.toFixed(3),
+    p: +p.toFixed(3),
+  };
+}
+
+export function findFitT(
+  over: (sc: FitScale) => boolean
+): { t: number; ok: boolean } {
+  if (!over(fitScaleAt(0))) return { t: 0, ok: true };
+  if (over(fitScaleAt(1))) return { t: 1, ok: false };
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 9; i++) {
+    const mid = (lo + hi) / 2;
+    if (over(fitScaleAt(mid))) lo = mid;
+    else hi = mid;
+  }
+  return { t: hi, ok: true };
+}
+
+export function getPdfSectionHeadingHeight(
+  sc: FitScale,
+  theme: Pick<TemplatePdfTheme, 'secHeadBg'>
+): number {
+  return theme.secHeadBg
+    ? 11.5 * sc.f + 4.5 * sc.s
+    : 9.8 * sc.f + 2.5 * sc.s + 4.5 * sc.s;
+}
+
+export interface PdfBlockMetric {
+  title: string;
+  groupHeights: number[];
+}
+
+export function simulatePdfPageBreakCount(opts: {
+  startY: number;
+  pageHeight: number;
+  my: number;
+  sc: FitScale;
+  theme: Pick<TemplatePdfTheme, 'secHeadBg'>;
+  hybridCompact: boolean;
+  topBlocks: PdfBlockMetric[];
+  leftBlocks: PdfBlockMetric[];
+  rightBlocks: PdfBlockMetric[];
+}): {
+  measureEndY: number;
+  drawEndY: number;
+  layoutOk: boolean;
+  pageCount: number;
+} {
+  const { startY, pageHeight, my, sc, theme, hybridCompact } = opts;
+  const s = sc.s;
+  const minY = my + FIT_SAFETY_PT;
+  const secHeadH = getPdfSectionHeadingHeight(sc, theme);
+
+  function measureList(
+    list: PdfBlockMetric[],
+    initY: number,
+    isColumnTop: boolean
+  ): number {
+    let cy = initY;
+    list.forEach((b, bIdx) => {
+      const topGap = isColumnTop && bIdx === 0 ? 0 : 6.75 * s;
+      cy -= topGap + secHeadH;
+      b.groupHeights.forEach((gh, gIdx) => {
+        if (gIdx > 0) cy -= 5.25 * s;
+        cy -= gh;
+      });
+    });
+    return cy;
+  }
+
+  function measureColTotal(list: PdfBlockMetric[]): number {
+    let total = 0;
+    list.forEach((b, bIdx) => {
+      if (bIdx > 0) total += 6.75 * s;
+      total += secHeadH;
+      b.groupHeights.forEach((gh, gIdx) => {
+        if (gIdx > 0) total += 5.25 * s;
+        total += gh;
+      });
+    });
+    return total;
+  }
+
+  let mY = startY;
+  if (hybridCompact) {
+    mY = measureList(opts.topBlocks, mY, true);
+    if (opts.leftBlocks.length || opts.rightBlocks.length) {
+      if (opts.topBlocks.length > 0) mY -= 6.75 * s;
+      const yL = opts.leftBlocks.length ? measureList(opts.leftBlocks, mY, true) : mY;
+      const yR = opts.rightBlocks.length ? measureList(opts.rightBlocks, mY, true) : mY;
+      mY = Math.min(yL, yR);
+    }
+  } else {
+    mY = measureList(opts.topBlocks, mY, true);
+  }
+
+  let curPage = 0;
+  let maxPage = 0;
+  let dY = startY;
+  let hasDrawnOnCurPage = true; // header already drawn on page 0
+
+  function pushPage() {
+    if (hasDrawnOnCurPage) {
+      curPage += 1;
+      if (curPage > maxPage) maxPage = curPage;
+    }
+    dY = pageHeight - my;
+    hasDrawnOnCurPage = false;
+  }
+
+  function drawList(
+    list: PdfBlockMetric[],
+    initY: number,
+    isColumnTop: boolean
+  ): number {
+    let cy = initY;
+    list.forEach((b, bIdx) => {
+      const firstGroupH = b.groupHeights.length ? b.groupHeights[0] : 0;
+      const topGap = isColumnTop && bIdx === 0 ? 0 : 6.75 * s;
+      if (cy - (topGap + secHeadH + firstGroupH) < my && cy < pageHeight - my - 20) {
+        pushPage();
+        cy = dY;
+      } else {
+        cy -= topGap;
+      }
+      cy -= secHeadH;
+      hasDrawnOnCurPage = true;
+      b.groupHeights.forEach((gh, gIdx) => {
+        const gapPt = gIdx > 0 ? 5.25 * s : 0;
+        if (gIdx > 0 && cy - (gapPt + gh) < my && gh < pageHeight - 2 * my - 20) {
+          pushPage();
+          cy = dY;
+        } else {
+          cy -= gapPt;
+        }
+        cy -= gh;
+        hasDrawnOnCurPage = true;
+      });
+    });
+    return cy;
+  }
+
+  if (hybridCompact) {
+    dY = drawList(opts.topBlocks, dY, true);
+    if (opts.leftBlocks.length || opts.rightBlocks.length) {
+      const leftH = measureColTotal(opts.leftBlocks);
+      const rightH = measureColTotal(opts.rightBlocks);
+      const gapBeforeHybrid = opts.topBlocks.length > 0 ? 6.75 * s : 0;
+      const reqH = gapBeforeHybrid + Math.max(leftH, rightH);
+      if (dY - reqH < my && reqH < pageHeight - 2 * my - 20 && dY < pageHeight - my - 20) {
+        pushPage();
+      } else {
+        dY -= gapBeforeHybrid;
+      }
+      const splitPage = curPage;
+      const splitY = dY;
+
+      curPage = splitPage;
+      dY = splitY;
+      const endYL = opts.leftBlocks.length ? drawList(opts.leftBlocks, splitY, true) : splitY;
+      const endPageL = curPage;
+
+      curPage = splitPage;
+      dY = splitY;
+      const endYR = opts.rightBlocks.length ? drawList(opts.rightBlocks, splitY, true) : splitY;
+      const endPageR = curPage;
+
+      curPage = Math.max(endPageL, endPageR);
+      dY = endPageL === endPageR ? Math.min(endYL, endYR) : endPageL > endPageR ? endYL : endYR;
+    }
+  } else {
+    dY = drawList(opts.topBlocks, dY, true);
+  }
+
+  return {
+    measureEndY: mY,
+    drawEndY: dY,
+    layoutOk: mY >= minY,
+    pageCount: maxPage + 1,
+  };
+}
+
+
 
 
