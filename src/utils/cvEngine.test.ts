@@ -14,6 +14,7 @@ import {
   resetHybridSectionPlacements,
   getTemplatePdfTheme,
   computeHybridColumnGeometry,
+  computePdfHeaderAlignment,
 } from './cvEngine';
 
 test('backward compatibility: sanitizes legacy v1/v2 CV data without losing fields', () => {
@@ -839,4 +840,73 @@ test('Flexible Hybrid Section Placement: Auto, Full width, Left, Right, mixed, c
   assert.ok(legacyPart.topKeys.includes('languages'));
   assert.ok(legacyPart.leftKeys.includes('certifications'));
 });
+
+test('PDF Header Vertical Alignment: complete personal info block midpoint matches photo midpoint and divider stays below both', () => {
+  const yTop = 841.89 - 39.69;
+  const photoSize = 70.87;
+
+  // 1. Standard 1-line name, 1-line title, 1-line meta (text shorter than photo)
+  const std = computePdfHeaderAlignment({
+    yTop,
+    topPad: 0,
+    nameSize: 17,
+    nameStep: 19.55,
+    nameLineCount: 1,
+    titleSize: 10.5,
+    titleLineCount: 1,
+    metaSize: 8.5,
+    metaLineCount: 1,
+    photoSize,
+    scaleF: 1,
+    scaleS: 1,
+    isCorporate: false,
+  });
+  assert.ok(Math.abs(std.textVisualMid - std.photoMidY) < 0.01);
+  assert.equal(std.photoTop, yTop);
+  assert.ok(std.textVisualTop < std.photoTop);
+  assert.ok(std.textVisualBottom > std.photoBottom);
+  assert.ok(std.hdrRuleY < std.photoBottom);
+  assert.ok(std.hdrRuleY < std.textVisualBottom);
+
+  // 2. Multi-line wrapped header taller than the photo (centers photo beside taller text block)
+  const wrapped = computePdfHeaderAlignment({
+    yTop,
+    topPad: 4.5,
+    nameSize: 17,
+    nameStep: 19.55,
+    nameLineCount: 2,
+    titleSize: 10.5,
+    titleLineCount: 2,
+    metaSize: 8.5,
+    metaLineCount: 3,
+    photoSize,
+    scaleF: 1,
+    scaleS: 1,
+    isCorporate: true,
+  });
+  assert.ok(Math.abs(wrapped.textVisualMid - wrapped.photoMidY) < 0.01);
+  assert.ok(wrapped.photoTop <= yTop - 4.5);
+  assert.ok(wrapped.hdrRuleY < wrapped.textVisualBottom);
+  assert.ok(wrapped.hdrRuleY < wrapped.photoBottom);
+
+  // 3. No photo: keeps standard top-aligned nameStartTy and safe divider clearance
+  const noPhoto = computePdfHeaderAlignment({
+    yTop,
+    topPad: 0,
+    nameSize: 17,
+    nameStep: 19.55,
+    nameLineCount: 1,
+    titleSize: 10.5,
+    titleLineCount: 1,
+    metaSize: 8.5,
+    metaLineCount: 2,
+    photoSize: 0,
+    scaleF: 1,
+    scaleS: 1,
+    isCorporate: false,
+  });
+  assert.ok(Math.abs(noPhoto.nameStartTy - (yTop - 17 * 0.88)) < 0.001);
+  assert.ok(noPhoto.hdrRuleY < noPhoto.textVisualBottom);
+});
+
 

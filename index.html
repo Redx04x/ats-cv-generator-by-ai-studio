@@ -404,7 +404,7 @@ textarea{resize:vertical;min-height:60px;line-height:1.4;font-family:inherit;}
 .doc-header-row{display:block;padding-bottom:calc(7px * var(--cv-space-scale));margin-bottom:calc(9px * var(--cv-space-scale));}
 .doc-photo{display:none;}
 #doc-target.has-photo .doc-header-row{
-  display:flex;align-items:flex-start;
+  display:flex;align-items:center;
   gap:calc(7mm * var(--cv-pad-scale));
 }
 #doc-target.has-photo .doc-photo{
@@ -418,7 +418,6 @@ textarea{resize:vertical;min-height:60px;line-height:1.4;font-family:inherit;}
 #doc-target.has-photo[data-photo-shape="square"] .doc-photo{border-radius:4.8%;}
 #doc-target.has-photo .doc-header{
   flex:1 1 auto;min-width:0;text-align:left;
-  padding-top:var(--hdr-photo-align-offset, calc((25mm * var(--cv-font-scale) / 2) - (17pt * 1.15 * var(--cv-font-scale) / 2)));
 }
 #doc-target.has-photo[data-photo-pos="right"] .doc-photo{order:2;}
 #doc-target.has-photo[data-photo-pos="right"] .doc-header{order:1;}
@@ -3546,19 +3545,7 @@ function syncHeaderPhotoAlignment(){
   if(!target) return;
   const hdrEl = target.querySelector('.doc-header');
   if(!hdrEl) return;
-  if(!target.classList.contains('has-photo')){
-    hdrEl.style.removeProperty('--hdr-photo-align-offset');
-    return;
-  }
-  const photoBox = target.querySelector('.doc-photo');
-  const nameEl = document.getElementById('view-name');
-  if(!photoBox || !nameEl) return;
-  const photoH = photoBox.offsetHeight;
-  const nameH = nameEl.offsetHeight;
-  if(photoH > 0 && nameH > 0){
-    const offsetPx = Math.max(0, (photoH / 2) - (nameH / 2));
-    hdrEl.style.setProperty('--hdr-photo-align-offset', offsetPx.toFixed(2) + 'px');
-  }
+  hdrEl.style.removeProperty('--hdr-photo-align-offset');
 }
 
 /* =========================================================================
@@ -5993,6 +5980,50 @@ function measureEntryGroupHeight(group, colW, sc, fonts){
   return h;
 }
 
+function computePdfHeaderAlignment(opts){
+  const nLines = Math.max(1, opts.nameLineCount || 1);
+  const visualTopRel = 0.72 * opts.nameSize;
+  let lastBaseRel = -((nLines - 1) * opts.nameStep);
+  let lastFontSize = opts.nameSize;
+  if(opts.titleLineCount > 0){
+    lastBaseRel -= 13.0 * opts.scaleF + (opts.titleLineCount - 1) * 12.2 * opts.scaleF;
+    lastFontSize = opts.titleSize;
+  }
+  if(opts.metaLineCount > 0){
+    lastBaseRel -= 11.5 * opts.scaleF + (opts.metaLineCount - 1) * 11.0 * opts.scaleF;
+    lastFontSize = opts.metaSize;
+  }
+  const visualBotRel = lastBaseRel - 0.22 * lastFontSize;
+  const textVisualH = visualTopRel - visualBotRel;
+  const textMidRel = (visualTopRel + visualBotRel) / 2;
+
+  let nameStartTy, photoTop, photoMidY, photoBottom;
+  if(opts.photoSize > 0){
+    if(textVisualH <= opts.photoSize){
+      photoTop = opts.yTop - opts.topPad;
+      photoMidY = photoTop - opts.photoSize / 2;
+      nameStartTy = photoMidY - textMidRel;
+    } else {
+      nameStartTy = opts.yTop - opts.nameSize * 0.88 - opts.topPad;
+      photoMidY = nameStartTy + textMidRel;
+      photoTop = photoMidY + opts.photoSize / 2;
+    }
+    photoBottom = photoTop - opts.photoSize;
+  } else {
+    nameStartTy = opts.yTop - opts.nameSize * 0.88 - opts.topPad;
+    photoTop = opts.yTop - opts.topPad;
+    photoMidY = 0;
+    photoBottom = nameStartTy + visualBotRel;
+  }
+  const textVisualTop = nameStartTy + visualTopRel;
+  const textVisualBottom = nameStartTy + visualBotRel;
+  const textVisualMid = (textVisualTop + textVisualBottom) / 2;
+  const hdrRuleGap = opts.isCorporate ? 6.5 * opts.scaleS : 5.25 * opts.scaleS;
+  const hdrRuleY = Math.min(textVisualBottom, photoBottom) - hdrRuleGap;
+  const nextY = hdrRuleY - 6.75 * opts.scaleS;
+  return { nameStartTy, photoTop, photoMidY, photoBottom, textVisualTop, textVisualBottom, textVisualMid, hdrRuleY, nextY };
+}
+
 function layoutDoc(sc, blocks, photo, extraPt){
   const tpl = cv.meta.template;
   const theme = getTemplatePdfTheme(tpl, !!photo);
@@ -6017,30 +6048,32 @@ function layoutDoc(sc, blocks, photo, extraPt){
   const photoSize = photo ? 70.87*f : 0, photoGap = photo ? 19.84*sc.p : 0;
   const hdrW = contentW - (photo ? photoSize+photoGap : 0);
   const topPad = (tpl==='corporate'?4.5*s:0);
-  const photoTop = y - topPad;
-  const photoMidY = photo ? (photoTop - photoSize/2) : 0;
   const nameLines = wrapPdfLines(nameStr, F_BOLD, nameSize, hdrW);
-
-  let ty = photo
-    ? (photoMidY - 0.36*nameSize + ((nameLines.length-1)*nameStep)/2)
-    : (y - nameSize*0.88 - topPad);
-  ty -= (nameLines.length-1)*nameStep;
+  const tFont = theme.titleItalic ? F_BITAL : F_BOLD;
+  let titleLines = [];
   if((p.jobTitle||'').trim()){
     const rawTitle = p.jobTitle.trim();
     const titleStr = theme.titleUpper ? rawTitle.toUpperCase() : rawTitle;
-    const tFont = theme.titleItalic ? F_BITAL : F_BOLD;
-    ty -= 13.0*f;
-    const tl = wrapPdfLines(titleStr, tFont, titleSize, hdrW);
-    ty -= (tl.length-1)*12.2*f;
+    titleLines = wrapPdfLines(titleStr, tFont, titleSize, hdrW);
   }
   const metaStr = buildMetaLinePlain();
-  if(metaStr){
-    ty -= 11.5*f;
-    const ml = wrapPdfLines(metaStr, F_REG, metaSize, hdrW);
-    ty -= (ml.length-1)*11.0*f;
-  }
-  const photoBottom = photo ? (photoTop - photoSize) : ty;
-  y = Math.min(ty, photoBottom) - (tpl==='corporate'?6.5*s:5.25*s) - 6.75*s;
+  const metaLines = metaStr ? wrapPdfLines(metaStr, F_REG, metaSize, hdrW) : [];
+  const hdrAlign = computePdfHeaderAlignment({
+    yTop: y,
+    topPad,
+    nameSize,
+    nameStep,
+    nameLineCount: nameLines.length,
+    titleSize,
+    titleLineCount: titleLines.length,
+    metaSize,
+    metaLineCount: metaLines.length,
+    photoSize,
+    scaleF: f,
+    scaleS: s,
+    isCorporate: tpl === 'corporate',
+  });
+  y = hdrAlign.nextY;
 
   const cut = [];
   function measureBlockList(list, startY, colW){
@@ -6166,31 +6199,34 @@ function drawDoc(sc, blocks, photo){
   const hdrW = contentW - (photo ? photoSize+photoGap : 0);
   const centerHdr = theme.centerHdr;
   const topPad = (tpl==='corporate'?4.5*s:0);
-  const photoTop = y - topPad;
-  const photoMidY = photo ? (photoTop - photoSize/2) : 0;
   const nameLines = wrapPdfLines(nameStr, F_BOLD, nameSize, hdrW);
-  const nameStartTy = photo
-    ? (photoMidY - 0.36*nameSize + ((nameLines.length-1)*nameStep)/2)
-    : (y - nameSize*0.88 - topPad);
-
-  // Measure header bottom first so corporate header background box matches exact header height
-  let simY = nameStartTy - (nameLines.length-1)*nameStep;
   let titleLines = [];
   const tFont = theme.titleItalic ? F_BITAL : F_BOLD;
   if((p.jobTitle||'').trim()){
     const rawTitle = p.jobTitle.trim();
     const titleStr = theme.titleUpper ? rawTitle.toUpperCase() : rawTitle;
     titleLines = wrapPdfLines(titleStr, tFont, titleSize, hdrW);
-    simY -= 13.0*f + (titleLines.length-1)*12.2*f;
   }
   const metaStr = buildMetaLinePlain();
-  let metaLines = [];
-  if(metaStr){
-    metaLines = wrapPdfLines(metaStr, F_REG, metaSize, hdrW);
-    simY -= 11.5*f + (metaLines.length-1)*11.0*f;
-  }
-  const photoBottom = photo ? (photoTop - photoSize) : simY;
-  const hdrRuleY = Math.min(simY, photoBottom) - (tpl==='corporate'?6.5*s:5.25*s);
+  const metaLines = metaStr ? wrapPdfLines(metaStr, F_REG, metaSize, hdrW) : [];
+  const hdrAlign = computePdfHeaderAlignment({
+    yTop: y,
+    topPad,
+    nameSize,
+    nameStep,
+    nameLineCount: nameLines.length,
+    titleSize,
+    titleLineCount: titleLines.length,
+    metaSize,
+    metaLineCount: metaLines.length,
+    photoSize,
+    scaleF: f,
+    scaleS: s,
+    isCorporate: tpl === 'corporate',
+  });
+  const photoTop = hdrAlign.photoTop;
+  const nameStartTy = hdrAlign.nameStartTy;
+  const hdrRuleY = hdrAlign.hdrRuleY;
 
   if(theme.hdrBg){
     const bgH = (y - hdrRuleY) + 2*s;

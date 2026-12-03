@@ -3247,4 +3247,94 @@ export function computeHybridColumnGeometry(padScale = 1): {
   };
 }
 
+export interface PdfHeaderAlignmentInput {
+  yTop: number;
+  topPad: number;
+  nameSize: number;
+  nameStep: number;
+  nameLineCount: number;
+  titleSize: number;
+  titleLineCount: number;
+  metaSize: number;
+  metaLineCount: number;
+  photoSize: number;
+  scaleF: number;
+  scaleS: number;
+  isCorporate: boolean;
+}
+
+export interface PdfHeaderAlignmentResult {
+  nameStartTy: number;
+  photoTop: number;
+  photoMidY: number;
+  photoBottom: number;
+  textVisualTop: number;
+  textVisualBottom: number;
+  textVisualMid: number;
+  hdrRuleY: number;
+  nextY: number;
+}
+
+export function computePdfHeaderAlignment(
+  opts: PdfHeaderAlignmentInput
+): PdfHeaderAlignmentResult {
+  const nLines = Math.max(1, opts.nameLineCount || 1);
+  const visualTopRel = 0.72 * opts.nameSize;
+  let lastBaseRel = -((nLines - 1) * opts.nameStep);
+  let lastFontSize = opts.nameSize;
+  if (opts.titleLineCount > 0) {
+    lastBaseRel -=
+      13.0 * opts.scaleF + (opts.titleLineCount - 1) * 12.2 * opts.scaleF;
+    lastFontSize = opts.titleSize;
+  }
+  if (opts.metaLineCount > 0) {
+    lastBaseRel -=
+      11.5 * opts.scaleF + (opts.metaLineCount - 1) * 11.0 * opts.scaleF;
+    lastFontSize = opts.metaSize;
+  }
+  const visualBotRel = lastBaseRel - 0.22 * lastFontSize;
+  const textVisualH = visualTopRel - visualBotRel;
+  const textMidRel = (visualTopRel + visualBotRel) / 2;
+
+  let nameStartTy: number;
+  let photoTop: number;
+  let photoMidY: number;
+  let photoBottom: number;
+  if (opts.photoSize > 0) {
+    if (textVisualH <= opts.photoSize) {
+      photoTop = opts.yTop - opts.topPad;
+      photoMidY = photoTop - opts.photoSize / 2;
+      nameStartTy = photoMidY - textMidRel;
+    } else {
+      nameStartTy = opts.yTop - opts.nameSize * 0.88 - opts.topPad;
+      photoMidY = nameStartTy + textMidRel;
+      photoTop = photoMidY + opts.photoSize / 2;
+    }
+    photoBottom = photoTop - opts.photoSize;
+  } else {
+    nameStartTy = opts.yTop - opts.nameSize * 0.88 - opts.topPad;
+    photoTop = opts.yTop - opts.topPad;
+    photoMidY = 0;
+    photoBottom = nameStartTy + visualBotRel;
+  }
+  const textVisualTop = nameStartTy + visualTopRel;
+  const textVisualBottom = nameStartTy + visualBotRel;
+  const textVisualMid = (textVisualTop + textVisualBottom) / 2;
+  const hdrRuleGap = opts.isCorporate ? 6.5 * opts.scaleS : 5.25 * opts.scaleS;
+  const hdrRuleY = Math.min(textVisualBottom, photoBottom) - hdrRuleGap;
+  const nextY = hdrRuleY - 6.75 * opts.scaleS;
+  return {
+    nameStartTy,
+    photoTop,
+    photoMidY,
+    photoBottom,
+    textVisualTop,
+    textVisualBottom,
+    textVisualMid,
+    hdrRuleY,
+    nextY,
+  };
+}
+
+
 
