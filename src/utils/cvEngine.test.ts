@@ -23,6 +23,10 @@ import {
   findFitT,
   getPdfSectionHeadingHeight,
   simulatePdfPageBreakCount,
+  PDF_FONT_WIDTHS,
+  measurePdfTextWidth,
+  wrapPdfTextLines,
+  wrapPdfLabelValLines,
 } from './cvEngine';
 
 test('backward compatibility: sanitizes legacy v1/v2 CV data without losing fields', () => {
@@ -1065,6 +1069,60 @@ test('PDF layoutDoc vs drawDoc parity: near-threshold single-page CV, corporate 
   assert.equal(simOverflow.layoutOk, false);
   assert.equal(simOverflow.pageCount, 2);
 });
+
+test('PDF WinAnsi width table and line wrapping: interests line fits on 1 line in Hybrid Compact and matches CSS wrapping rules', () => {
+  // 1. All 8 Standard-14 WinAnsi font tables have exactly 224 entries (codes 32..255)
+  (['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8'] as const).forEach((fontKey) => {
+    assert.equal(PDF_FONT_WIDTHS[fontKey].length, 224);
+  });
+
+  // 2. Hybrid Compact 2-column geometry at scale 1: contentW = 595.28 - 2*45.35 = 504.58pt, colW = (504.58 - 13.5)/2 = 245.54pt
+  const geom = computeHybridColumnGeometry(1);
+  assert.ok(Math.abs(geom.colWidthPt - 245.54) < 0.01);
+
+  // 3. Exact reproduction of the reported CENTRES D'INTÉRÊT line at 8.7pt in both Helvetica (F1) and Times-Roman (F4)
+  const interestsLine = 'Veille technologique • Supply Chain • culture manga • musique.';
+  const wPt = measurePdfTextWidth(interestsLine, 'F1', 8.7);
+  assert.ok(
+    wPt > 243 && wPt <= geom.colWidthPt,
+    `Expected width ${wPt.toFixed(2)}pt to be <= ${geom.colWidthPt.toFixed(2)}pt`
+  );
+  assert.deepEqual(wrapPdfTextLines(interestsLine, 'F1', 8.7, geom.colWidthPt), [interestsLine]);
+  assert.deepEqual(wrapPdfTextLines(interestsLine, 'F4', 8.7, geom.colWidthPt), [interestsLine]);
+
+  // 4. Letter-spacing adds (charCount - 1) * letterSpacingPt
+  const wTracked = measurePdfTextWidth('PROFIL', 'F2', 9.8, 0.5);
+  const wUntracked = measurePdfTextWidth('PROFIL', 'F2', 9.8, 0);
+  assert.ok(Math.abs((wTracked - wUntracked) - 5 * 0.5) < 0.001);
+
+  // 5. wrapPdfLabelValLines preserves leading space before suffix (e.g. Certifications "<b>Nom</b> — Org, 2024")
+  const certWrapped = wrapPdfLabelValLines('AWS SAA', ' — Amazon, 2024', 'F2', 'F1', 8.7, 245.54);
+  const labelOnlyW = measurePdfTextWidth('AWS SAA', 'F2', 8.7);
+  const spaceW = measurePdfTextWidth(' ', 'F1', 8.7);
+  assert.ok(Math.abs(certWrapped.lw - (labelOnlyW + spaceW)) < 0.001);
+  assert.deepEqual(certWrapped.lines, ['— Amazon, 2024']);
+
+  // 5b. wrapPdfLabelValLines wraps whole first word cleanly onto line 2 if > firstMax and <= colW (even when firstMax >= 0.45*colW)
+  const skillsWrapped = wrapPdfLabelValLines(
+    'Outils / logiciels : ',
+    'PlanificationInternationaleDeLaChaineLogistique, Excel',
+    'F2',
+    'F1',
+    8.7,
+    245.54
+  );
+  assert.equal(skillsWrapped.lines[0], '');
+  assert.equal(skillsWrapped.lines[1], 'PlanificationInternationaleDeLaChaineLogistique, Excel');
+
+  // 6. Long unbroken token (URL) splits cleanly within colW matching overflow-wrap: anywhere
+  const url = 'https://www.example-portfolio-verification.org/certificates/2026/supply-chain-ops';
+  const urlLines = wrapPdfTextLines(url, 'F1', 8.3, 180);
+  assert.ok(urlLines.length >= 2);
+  urlLines.forEach((ln) => {
+    assert.ok(measurePdfTextWidth(ln, 'F1', 8.3) <= 180 + 0.01);
+  });
+});
+
 
 
 

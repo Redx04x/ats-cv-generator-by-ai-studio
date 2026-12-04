@@ -58,9 +58,9 @@ body.theme-light{
   --preview-canvas:#cbd5e1;
   --focus-ring:#1d4ed8;
 }
-*{box-sizing:border-box;margin:0;padding:0;font-family:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;}
+*{box-sizing:border-box;margin:0;padding:0;}
 html,body{height:100%;}
-body{background:var(--bg);color:var(--text-primary);display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased;}
+body{background:var(--bg);color:var(--text-primary);display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased;font-family:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;}
 button,input,select,textarea{font-family:inherit;}
 .tabular-nums{font-variant-numeric:tabular-nums;}
 
@@ -393,6 +393,7 @@ textarea{resize:vertical;min-height:60px;line-height:1.4;font-family:inherit;}
   position:relative;overflow-wrap:anywhere;
   -webkit-print-color-adjust:exact;print-color-adjust:exact;
 }
+#doc-target *{font-family:inherit;}
 #doc-target.overflowing::after{
   content:attr(data-page-break-label);
   position:absolute;left:0;right:0;top:297mm;border-top:2px dashed #dc2626;
@@ -426,11 +427,11 @@ textarea{resize:vertical;min-height:60px;line-height:1.4;font-family:inherit;}
 
 /* Base Document Typography */
 .doc-header{text-align:center;}
-.doc-name{font-size:calc(17pt * var(--cv-font-scale));font-weight:800;text-transform:uppercase;color:#0f172a;line-height:1.15;}
+.doc-name{font-size:calc(17pt * var(--cv-font-scale));font-weight:700;text-transform:uppercase;color:#0f172a;line-height:1.15;}
 .doc-title{font-size:calc(10.5pt * var(--cv-font-scale));font-weight:700;text-transform:uppercase;margin-top:calc(3px * var(--cv-space-scale));}
 .doc-meta{font-size:calc(8.5pt * var(--cv-font-scale));color:#334155;margin-top:calc(5px * var(--cv-space-scale));line-height:1.5;}
 .doc-block{margin-top:calc(9px * var(--cv-space-scale));break-inside:avoid;page-break-inside:avoid;}
-.doc-sec-head{font-size:calc(9.8pt * var(--cv-font-scale));font-weight:800;text-transform:uppercase;padding-bottom:2px;margin-bottom:calc(6px * var(--cv-space-scale));letter-spacing:.02em;break-after:avoid;page-break-after:avoid;}
+.doc-sec-head{font-size:calc(9.8pt * var(--cv-font-scale));font-weight:700;text-transform:uppercase;padding-bottom:2px;margin-bottom:calc(6px * var(--cv-space-scale));letter-spacing:.02em;break-after:avoid;page-break-after:avoid;}
 .doc-text{font-size:calc(8.7pt * var(--cv-font-scale));line-height:1.38;color:#1e293b;white-space:pre-line;}
 .doc-entry{margin-bottom:calc(7px * var(--cv-space-scale));break-inside:avoid;page-break-inside:avoid;}
 .doc-entry-row{display:flex;justify-content:space-between;gap:10px;font-size:calc(9.2pt * var(--cv-font-scale));font-weight:700;color:#0f172a;}
@@ -446,7 +447,7 @@ textarea{resize:vertical;min-height:60px;line-height:1.4;font-family:inherit;}
 
 /* Distinct Professional CV Templates */
 /* 1. Executive: elegant serif, centered header, refined double border & tracked small-caps-style headings */
-#doc-target[data-template="executive"]{font-family:Georgia,"Times New Roman",Times,serif;}
+#doc-target[data-template="executive"]{font-family:"Times New Roman",Times,Georgia,serif;}
 #doc-target[data-template="executive"] .doc-name{letter-spacing:.06em;font-weight:700;color:#0f172a;}
 #doc-target[data-template="executive"] .doc-title{color:#1e3a8a;font-style:italic;font-weight:700;text-transform:none;letter-spacing:.02em;}
 #doc-target[data-template="executive"] .doc-header-row{border-bottom:2.2px solid #0f172a;}
@@ -3333,7 +3334,7 @@ function buildMetaLine(){
   if(p.telephone) parts.push(p.telephone);
   if(p.email) parts.push(p.email);
   OPTIONAL_FIELD_DEFS.forEach(f=>{ if(cv.optionalEnabled[f.key] && (p[f.key]||'').trim()) parts.push(p[f.key]); });
-  return parts.map(esc).join(' &nbsp;•&nbsp; ');
+  return parts.map(esc).join(' • ');
 }
 
 function buildSummaryHTML(){
@@ -3439,7 +3440,7 @@ function buildActivitiesHTML(){
 
 function buildInterestsHTML(){
   if(!cv.interests.length) return null;
-  return {title:D().interests.toUpperCase(), html:'<div class="doc-text">'+esc(cv.interests.join('  •  '))+'</div>'};
+  return {title:D().interests.toUpperCase(), html:'<div class="doc-text">'+esc(cv.interests.join(' • '))+'</div>'};
 }
 
 function buildCustomSectionHTML(cs){
@@ -3483,6 +3484,7 @@ function renderPreview(){
   document.getElementById('view-meta').innerHTML = buildMetaLine();
 
   const target = document.getElementById('doc-target');
+  target.setAttribute('data-template', cv.meta.template || 'executive');
   const showPhoto = !!(cv.photo.enabled && cv.photo.dataUrl);
   target.classList.toggle('has-photo', showPhoto);
   target.setAttribute('data-photo-pos', cv.photo.position || 'right');
@@ -5628,8 +5630,6 @@ function pdfLiteral(str){
   return r+')';
 }
 
-const _mCanvas = document.createElement('canvas');
-const _mCtx = _mCanvas.getContext('2d');
 const PDF_FONTS = {
   F1:{base:'Helvetica',             css:'Arial, Helvetica, sans-serif'},
   F2:{base:'Helvetica-Bold',        css:'bold Arial, Helvetica, sans-serif'},
@@ -5640,38 +5640,91 @@ const PDF_FONTS = {
   F7:{base:'Helvetica-BoldOblique', css:'italic bold Arial, Helvetica, sans-serif'},
   F8:{base:'Times-BoldItalic',      css:'italic bold "Times New Roman", Times, serif'}
 };
-function measurePdfText(text, fontKey, sizePt){
-  const spec = (PDF_FONTS[fontKey] || PDF_FONTS.F1).css;
-  const m = /^((?:(?:italic|bold)\s+)*)(.+)$/.exec(spec);
-  const style = m ? m[1] : '';
-  const fam = m ? m[2] : spec;
-  _mCtx.font = style + (sizePt*10) + 'px ' + fam;
-  return (_mCtx.measureText(String(text||'')).width / 10) * 1.015;
+const PDF_FONT_WIDTHS = {
+  F1:[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,556,556,556,222,556,333,1000,556,556,333,1000,667,333,1000,556,611,556,556,222,222,333,333,350,556,1000,333,1000,500,333,944,556,500,667,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,552,400,549,333,333,333,576,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,549,611,556,556,556,556,500,556,500],
+  F2:[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,556,556,556,278,556,500,1000,556,556,333,1000,667,333,1000,556,611,556,556,278,278,500,500,350,556,1000,333,1000,556,333,944,556,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,552,400,549,333,333,333,576,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,549,611,611,611,611,611,556,611,556],
+  F3:[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,556,556,556,222,556,333,1000,556,556,333,1000,667,333,1000,556,611,556,556,222,222,333,333,350,556,1000,333,1000,500,333,944,556,500,667,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,552,400,549,333,333,333,576,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,549,611,556,556,556,556,500,556,500],
+  F4:[250,333,408,500,500,833,778,180,333,333,500,564,250,333,250,278,500,500,500,500,500,500,500,500,500,500,278,278,564,564,564,444,921,722,667,667,722,611,556,722,722,333,389,722,611,889,722,722,556,722,667,556,611,722,722,944,722,722,611,333,278,333,469,500,333,444,500,444,500,444,333,500,500,278,278,500,278,778,500,500,500,500,333,389,278,500,500,722,500,500,444,480,200,480,541,500,500,500,333,500,444,1000,500,500,333,1000,556,333,889,500,611,500,500,333,333,444,444,350,500,1000,333,980,389,333,722,500,444,722,250,333,500,500,500,500,200,500,333,760,276,500,564,333,760,500,400,549,300,300,333,576,453,250,333,300,310,500,750,750,750,444,722,722,722,722,722,722,889,667,611,611,611,611,333,333,333,333,722,722,722,722,722,722,722,564,722,722,722,722,722,722,556,500,444,444,444,444,444,444,667,444,444,444,444,444,278,278,278,278,500,500,500,500,500,500,500,549,500,500,500,500,500,500,500,500],
+  F5:[250,333,555,500,500,1000,833,278,333,333,500,570,250,333,250,278,500,500,500,500,500,500,500,500,500,500,333,333,570,570,570,500,930,722,667,722,722,667,611,778,778,389,500,778,667,944,722,778,611,778,722,556,667,722,722,1000,722,722,667,333,278,333,581,500,333,500,556,444,556,444,333,500,556,278,333,556,278,833,556,500,556,556,444,389,333,556,500,722,500,500,444,394,220,394,520,500,500,500,333,500,500,1000,500,500,333,1000,556,333,1000,500,667,500,500,333,333,500,500,350,500,1000,333,1000,389,333,722,500,444,722,250,333,500,500,500,500,220,500,333,747,300,500,570,333,747,500,400,549,300,300,333,576,540,250,333,300,330,500,750,750,750,500,722,722,722,722,722,722,1000,722,667,667,667,667,389,389,389,389,722,722,778,778,778,778,778,570,778,722,722,722,722,722,611,556,500,500,500,500,500,500,722,444,444,444,444,444,278,278,278,278,500,556,500,500,500,500,500,549,500,556,556,556,556,500,556,500],
+  F6:[250,333,420,500,500,833,778,214,333,333,500,675,250,333,250,278,500,500,500,500,500,500,500,500,500,500,333,333,675,675,675,500,920,611,611,667,722,611,611,722,722,333,444,667,556,833,667,722,611,722,611,500,556,722,611,833,611,556,556,389,278,389,422,500,333,500,500,444,500,444,278,500,500,278,278,444,278,722,500,500,500,500,389,389,278,500,444,667,444,444,389,400,275,400,541,500,500,500,333,500,556,889,500,500,333,1000,500,333,944,500,556,500,500,333,333,556,556,350,500,889,333,980,389,333,667,500,389,556,250,389,500,500,500,500,275,500,333,760,276,500,675,333,760,500,400,549,300,300,333,576,523,250,333,300,310,500,750,750,750,500,611,611,611,611,611,611,889,667,611,611,611,611,333,333,333,333,722,667,722,722,722,722,722,675,722,722,722,722,722,556,611,500,500,500,500,500,500,500,667,444,444,444,444,444,278,278,278,278,500,500,500,500,500,500,500,549,500,500,500,500,500,444,500,444],
+  F7:[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,556,556,556,278,556,500,1000,556,556,333,1000,667,333,1000,556,611,556,556,278,278,500,500,350,556,1000,333,1000,556,333,944,556,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,552,400,549,333,333,333,576,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,549,611,611,611,611,611,556,611,556],
+  F8:[250,389,555,500,500,833,778,278,333,333,500,570,250,333,250,278,500,500,500,500,500,500,500,500,500,500,333,333,570,570,570,500,832,667,667,667,722,667,667,722,778,389,500,667,611,889,722,722,611,722,667,556,611,722,667,889,667,611,611,333,278,333,570,500,333,500,500,444,500,444,333,500,556,278,278,500,278,778,556,500,500,500,389,389,278,556,444,667,500,444,389,348,220,348,570,500,500,500,333,500,500,1000,500,500,333,1000,556,333,944,500,611,500,500,333,333,500,500,350,500,1000,333,1000,389,333,722,500,389,611,250,389,500,500,500,500,220,500,333,747,266,500,606,333,747,500,400,549,300,300,333,576,500,250,333,300,300,500,750,750,750,500,667,667,667,667,667,667,944,667,667,667,667,667,389,389,389,389,722,722,722,722,722,722,722,570,722,722,722,722,722,611,611,500,500,500,500,500,500,500,722,444,444,444,444,444,278,278,278,278,500,556,500,500,500,500,500,549,500,556,556,556,556,444,500,444]
+};
+function measurePdfText(text, fontKey, sizePt, letterSpacingPt){
+  const key = PDF_FONT_WIDTHS[fontKey] ? fontKey : 'F1';
+  const table = PDF_FONT_WIDTHS[key];
+  const fallback = (key==='F4'||key==='F5'||key==='F6'||key==='F8') ? 500 : 556;
+  const bytes = toWinAnsiBytes(text);
+  if(!bytes.length) return 0;
+  let units = 0;
+  for(let i=0;i<bytes.length;i++){
+    const idx = bytes[i] - 32;
+    units += (idx>=0 && idx<table.length) ? table[idx] : fallback;
+  }
+  const w = (units * sizePt) / 1000;
+  return (letterSpacingPt && bytes.length > 1) ? (w + (bytes.length - 1) * letterSpacingPt) : w;
 }
-function wrapPdfLines(text, fontKey, sizePt, maxWidthPt){
+function splitLongPdfToken(token, fontKey, sizePt, maxWidthPt, letterSpacingPt){
+  const parts = [];
+  let cur = '';
+  for(let i=0;i<token.length;i++){
+    const ch = token[i];
+    const cand = cur + ch;
+    if(cur && measurePdfText(cand, fontKey, sizePt, letterSpacingPt) > maxWidthPt){
+      parts.push(cur);
+      cur = ch;
+    } else {
+      cur = cand;
+    }
+  }
+  if(cur) parts.push(cur);
+  return parts;
+}
+function wrapPdfLines(text, fontKey, sizePt, maxWidthPt, letterSpacingPt){
   const rawLines = String(text||'').split('\n');
   const out = [];
   rawLines.forEach(line=>{
     const words = line.trim().split(/\s+/).filter(Boolean);
     if(!words.length){ return; }
-    let cur = words[0];
-    for(let i=1;i<words.length;i++){
-      const cand = cur + ' ' + words[i];
-      if(measurePdfText(cand, fontKey, sizePt) <= maxWidthPt){
+    let cur = '';
+    for(let i=0;i<words.length;i++){
+      const w = words[i];
+      if(!cur){
+        if(measurePdfText(w, fontKey, sizePt, letterSpacingPt) <= maxWidthPt){
+          cur = w;
+        } else {
+          const chunks = splitLongPdfToken(w, fontKey, sizePt, maxWidthPt, letterSpacingPt);
+          for(let c=0;c<chunks.length-1;c++) out.push(chunks[c]);
+          cur = chunks[chunks.length-1] || '';
+        }
+        continue;
+      }
+      const cand = cur + ' ' + w;
+      if(measurePdfText(cand, fontKey, sizePt, letterSpacingPt) <= maxWidthPt){
         cur = cand;
       } else {
         out.push(cur);
-        cur = words[i];
+        if(measurePdfText(w, fontKey, sizePt, letterSpacingPt) <= maxWidthPt){
+          cur = w;
+        } else {
+          const chunks = splitLongPdfToken(w, fontKey, sizePt, maxWidthPt, letterSpacingPt);
+          for(let c=0;c<chunks.length-1;c++) out.push(chunks[c]);
+          cur = chunks[chunks.length-1] || '';
+        }
       }
     }
-    out.push(cur);
+    if(cur) out.push(cur);
   });
   return out;
 }
 function wrapLabelValLines(label, val, boldFont, regFont, sizePt, colW){
-  const lw = measurePdfText(label, boldFont, sizePt);
+  const rawLabel = String(label||'');
+  const rawVal = String(val||'');
+  const needsLeadSpace = rawLabel.length>0 && !/\s$/.test(rawLabel) && /^\s/.test(rawVal);
+  const leadSpaceW = needsLeadSpace ? measurePdfText(' ', regFont, sizePt) : 0;
+  const lw = measurePdfText(rawLabel, boldFont, sizePt) + leadSpaceW;
   const firstMax = Math.max(30, colW - lw);
-  const words = String(val||'').trim().split(/\s+/).filter(Boolean);
+  const words = rawVal.trim().split(/\s+/).filter(Boolean);
   if(!words.length) return {lw, lines:['']};
   const lines = [];
   let cur = '';
@@ -5679,12 +5732,21 @@ function wrapLabelValLines(label, val, boldFont, regFont, sizePt, colW){
   for(let i=0;i<words.length;i++){
     const w = words[i];
     if(!cur){
-      if(lines.length===0 && measurePdfText(w, regFont, sizePt) > firstMax && firstMax < colW * 0.45){
+      if(lines.length===0 && measurePdfText(w, regFont, sizePt) > firstMax && (measurePdfText(w, regFont, sizePt) <= colW || firstMax < colW * 0.45)){
         lines.push('');
         cur = w;
         maxW = colW;
-      } else {
+        if(measurePdfText(w, regFont, sizePt) > maxW){
+          const chunks = splitLongPdfToken(w, regFont, sizePt, maxW);
+          for(let c=0;c<chunks.length-1;c++) lines.push(chunks[c]);
+          cur = chunks[chunks.length-1] || '';
+        }
+      } else if(measurePdfText(w, regFont, sizePt) <= maxW){
         cur = w;
+      } else {
+        const chunks = splitLongPdfToken(w, regFont, sizePt, maxW);
+        for(let c=0;c<chunks.length-1;c++){ lines.push(chunks[c]); maxW = colW; }
+        cur = chunks[chunks.length-1] || '';
       }
       continue;
     }
@@ -5693,8 +5755,14 @@ function wrapLabelValLines(label, val, boldFont, regFont, sizePt, colW){
       cur = cand;
     } else {
       lines.push(cur);
-      cur = w;
       maxW = colW;
+      if(measurePdfText(w, regFont, sizePt) <= maxW){
+        cur = w;
+      } else {
+        const chunks = splitLongPdfToken(w, regFont, sizePt, maxW);
+        for(let c=0;c<chunks.length-1;c++) lines.push(chunks[c]);
+        cur = chunks[chunks.length-1] || '';
+      }
     }
   }
   if(cur || !lines.length) lines.push(cur);
@@ -5823,7 +5891,7 @@ function buildDocBlocks(){
     },
     interests:()=>{
       if(!cv.interests.length) return;
-      blocks.push({key:'interests', title:D().interests.toUpperCase(), items:[{k:'para', text:cv.interests.join('  •  ')}]});
+      blocks.push({key:'interests', title:D().interests.toUpperCase(), items:[{k:'para', text:cv.interests.join(' • ')}]});
     }
   };
 
@@ -5967,11 +6035,12 @@ function splitBlockIntoEntryGroups(items){
   return groups;
 }
 
-function measureEntryGroupHeight(group, colW, sc, fonts){
+function prepareEntryGroupLayout(group, colW, sc, fonts){
   const f = sc.f, s = sc.s;
   const F_REG = fonts.F_REG, F_BOLD = fonts.F_BOLD, F_ITAL = fonts.F_ITAL;
   const lh = 12.0 * f, listLh = 11.5 * f, subLh = 11.0 * f;
-  let h = 0;
+  let totalH = 0;
+  const ops = [];
   group.forEach(it=>{
     if(it.k==='row'){
       const rowSz = (it.isLang ? 8.7 : 9.2) * f;
@@ -5979,36 +6048,53 @@ function measureEntryGroupHeight(group, colW, sc, fonts){
       const rw = it.right ? measurePdfText(it.right, rFont, rowSz) : 0;
       const maxLeft = Math.max(40, colW - (rw ? rw+10 : 0));
       const leftLines = wrapPdfLines(it.left, F_BOLD, rowSz, maxLeft);
-      h += (it.isLang ? 11.5 : 11.5)*f + Math.max(0, leftLines.length-1)*11.5*f + 1.5*s;
+      const h = 11.5*f + Math.max(0, leftLines.length-1)*11.5*f + 1.5*s;
+      totalH += h;
+      ops.push({k:'row', it, rowSz, rFont, rw, leftLines});
     } else if(it.k==='sub'){
-      const lines = wrapPdfLines(it.text, F_ITAL, 8.7*f, colW);
-      h += lines.length * 11.5 * f + 1.5*s;
+      const sz = 8.7*f;
+      const lines = wrapPdfLines(it.text, F_ITAL, sz, colW);
+      totalH += lines.length * 11.5 * f + 1.5*s;
+      ops.push({k:'sub', sz, lines});
     } else if(it.k==='italic'){
-      const lines = wrapPdfLines(it.text, F_ITAL, 8.7*f, colW);
-      h += lines.length * lh + 1.5*s;
+      const sz = 8.7*f;
+      const lines = wrapPdfLines(it.text, F_ITAL, sz, colW);
+      totalH += lines.length * lh + 1.5*s;
+      ops.push({k:'italic', sz, lines});
     } else if(it.k==='muted'){
-      const lines = wrapPdfLines(it.text, F_REG, 8.3*f, colW);
-      h += lines.length * subLh + 1.5*s;
+      const sz = 8.3*f;
+      const lines = wrapPdfLines(it.text, F_REG, sz, colW);
+      totalH += lines.length * subLh + 1.5*s;
+      ops.push({k:'muted', sz, lines});
     } else if(it.k==='para'){
-      const lines = wrapPdfLines(it.text, F_REG, 8.7*f, colW);
-      h += lines.length * lh + 1.5*s;
+      const sz = 8.7*f;
+      const lines = wrapPdfLines(it.text, F_REG, sz, colW);
+      totalH += lines.length * lh + 1.5*s;
+      ops.push({k:'para', sz, lines});
     } else if(it.k==='bullet' || it.k==='subbullet'){
       const isSub = it.k==='subbullet';
-      const indent = (isSub?21:11)*f;
+      const indent = isSub ? 21 : 11.25;
+      const bulletOff = isSub ? 14.5 : 4.5;
       const sz = (isSub?8.3:8.7)*f;
       const step = isSub ? subLh : listLh;
       const availW = Math.max(40, colW - indent);
-      const lineCount = (it.boldPrefix && it.suffix !== undefined)
-        ? wrapLabelValLines(it.boldPrefix, it.suffix, F_BOLD, F_REG, sz, availW).lines.length
-        : wrapPdfLines(it.text, F_REG, sz, availW).length;
-      h += lineCount * step + (isSub?1.0:1.5)*s;
+      const hasRichPrefix = !!(it.boldPrefix && it.suffix !== undefined);
+      const wrapped = hasRichPrefix ? wrapLabelValLines(it.boldPrefix, it.suffix, F_BOLD, F_REG, sz, availW) : null;
+      const lines = wrapped ? wrapped.lines : wrapPdfLines(it.text, F_REG, sz, availW);
+      totalH += lines.length * step + (isSub?1.0:1.5)*s;
+      ops.push({k:it.k, isSub, indent, bulletOff, sz, step, boldPrefix:hasRichPrefix?it.boldPrefix:null, lw:wrapped?wrapped.lw:0, lines});
     } else if(it.k==='labelval'){
       const sz = 8.7*f;
+      const step = 12.18*f;
       const wrapped = wrapLabelValLines(it.label, it.val, F_BOLD, F_REG, sz, colW);
-      h += wrapped.lines.length * (12.18*f) + 3.0*s;
+      totalH += wrapped.lines.length * step + 3.0*s;
+      ops.push({k:'labelval', label:it.label, sz, step, lw:wrapped.lw, lines:wrapped.lines});
     }
   });
-  return h;
+  return {height:totalH, ops};
+}
+function measureEntryGroupHeight(group, colW, sc, fonts){
+  return prepareEntryGroupLayout(group, colW, sc, fonts).height;
 }
 
 function getPdfSectionHeadingHeight(sc, theme){
@@ -6061,7 +6147,7 @@ function computePdfHeaderAlignment(opts){
   return { nameStartTy, photoTop, photoMidY, photoBottom, textVisualTop, textVisualBottom, textVisualMid, hdrRuleY, nextY };
 }
 
-function layoutDoc(sc, blocks, photo, extraPt){
+function preparePdfDocHeader(sc, photo){
   const tpl = cv.meta.template;
   const theme = getTemplatePdfTheme(tpl, !!photo);
   const F_REG   = theme.isSerif ? 'F4' : 'F1';
@@ -6074,29 +6160,32 @@ function layoutDoc(sc, blocks, photo, extraPt){
   const mx = 45.35 * sc.p, my = 39.69 * sc.p; // 16mm & 14mm
   const contentW = W - 2*mx;
   const f = sc.f, s = sc.s;
-  const minY = my + FIT_SAFETY_PT + (extraPt||0);
-
-  let y = H - my;
+  const yTop = H - my;
   const p = cv.personal;
   const fullName = ((p.prenom||'')+' '+(p.nom||'')).trim() || D().yourName;
   const nameStr = theme.nameUpper ? fullName.toUpperCase() : fullName;
   const nameSize = 17.0 * f, nameStep = 19.55 * f;
   const titleSize = 10.5 * f, metaSize = 8.5 * f;
   const photoSize = photo ? 70.87*f : 0, photoGap = photo ? 19.84*sc.p : 0;
-  const hdrW = contentW - (photo ? photoSize+photoGap : 0);
+  const padX = tpl==='corporate' ? 6*sc.p : 0;
+  const hdrX = (photo && photo.pos==='left') ? (mx + padX + photoSize + photoGap) : (mx + padX);
+  const hdrW = contentW - 2*padX - (photo ? photoSize+photoGap : 0);
   const topPad = (tpl==='corporate'?4.5*s:0);
-  const nameLines = wrapPdfLines(nameStr, F_BOLD, nameSize, hdrW);
+  const nameTrack = tpl==='executive' ? 0.06*nameSize : (tpl==='academic' ? 0.02*nameSize : 0);
+  const titleTrack = tpl==='executive' ? 0.02*titleSize : (tpl==='corporate' ? 0.03*titleSize : 0);
+  const secHeadTrack = (tpl==='executive'?0.08 : tpl==='corporate'?0.05 : tpl==='academic'?0.04 : 0.02) * (9.8*f);
+  const nameLines = wrapPdfLines(nameStr, F_BOLD, nameSize, hdrW, nameTrack);
   const tFont = theme.titleItalic ? F_BITAL : F_BOLD;
   let titleLines = [];
   if((p.jobTitle||'').trim()){
     const rawTitle = p.jobTitle.trim();
     const titleStr = theme.titleUpper ? rawTitle.toUpperCase() : rawTitle;
-    titleLines = wrapPdfLines(titleStr, tFont, titleSize, hdrW);
+    titleLines = wrapPdfLines(titleStr, tFont, titleSize, hdrW, titleTrack);
   }
   const metaStr = buildMetaLinePlain();
   const metaLines = metaStr ? wrapPdfLines(metaStr, F_REG, metaSize, hdrW) : [];
   const hdrAlign = computePdfHeaderAlignment({
-    yTop: y,
+    yTop,
     topPad,
     nameSize,
     nameStep,
@@ -6110,7 +6199,18 @@ function layoutDoc(sc, blocks, photo, extraPt){
     scaleS: s,
     isCorporate: tpl === 'corporate',
   });
-  y = hdrAlign.nextY;
+  return {
+    tpl, theme, fonts, W, H, mx, my, contentW, f, s, yTop,
+    nameSize, nameStep, titleSize, metaSize, photoSize, photoGap, padX, hdrX, hdrW,
+    nameTrack, titleTrack, secHeadTrack, nameLines, tFont, titleLines, metaLines, hdrAlign
+  };
+}
+
+function layoutDoc(sc, blocks, photo, extraPt){
+  const spec = preparePdfDocHeader(sc, photo);
+  const {theme, fonts, H, my, contentW, s, hdrAlign} = spec;
+  let y = hdrAlign.nextY;
+  const minY = my + FIT_SAFETY_PT + (extraPt||0);
 
   const cut = [];
   const secHeadH = getPdfSectionHeadingHeight(sc, theme);
@@ -6178,29 +6278,25 @@ async function confirmOverflowExport(kind){
 }
 
 function drawDoc(sc, blocks, photo){
-  const tpl = cv.meta.template;
-  const theme = getTemplatePdfTheme(tpl, !!photo);
-  const F_REG   = theme.isSerif ? 'F4' : 'F1';
-  const F_BOLD  = theme.isSerif ? 'F5' : 'F2';
-  const F_ITAL  = theme.isSerif ? 'F6' : 'F3';
-  const F_BITAL = theme.isSerif ? 'F8' : 'F7';
-  const fonts   = {F_REG, F_BOLD, F_ITAL, F_BITAL};
+  const spec = preparePdfDocHeader(sc, photo);
+  const {
+    theme, fonts, W, H, mx, my, contentW, f, s, yTop,
+    nameSize, nameStep, titleSize, metaSize, photoSize, padX, hdrX, hdrW,
+    nameTrack, titleTrack, secHeadTrack, nameLines, tFont, titleLines, metaLines, hdrAlign
+  } = spec;
+  const {F_REG, F_BOLD, F_ITAL, F_BITAL} = fonts;
 
   const ROW_COLOR  = '0.059 0.090 0.165'; // #0f172a
   const BODY       = '0.118 0.161 0.231'; // #1e293b
   const SUB_COLOR  = '0.278 0.333 0.412'; // #475569
   const META_COLOR = '0.200 0.255 0.333'; // #334155
 
-  const W = 595.28, H = 841.89;
-  const mx = 45.35 * sc.p, my = 39.69 * sc.p; // 16mm & 14mm
-  const contentW = W - 2*mx;
-  const f = sc.f, s = sc.s;
   const lh = 12.0 * f, listLh = 11.5 * f, subLh = 11.0 * f;
 
   const pageOps = [[]];
   let curPage = 0;
   let ops = pageOps[0];
-  let y = H - my;
+  let y = yTop;
 
   function setPage(pIdx){
     while(pageOps.length <= pIdx) pageOps.push([]);
@@ -6215,8 +6311,11 @@ function drawDoc(sc, blocks, photo){
     y = H - my;
   }
 
-  function drawText(str, fontKey, sizePt, x, yPos, colorRgb){
-    ops.push('BT /'+fontKey+' '+sizePt.toFixed(2)+' Tf '+(colorRgb||BODY)+' rg 1 0 0 1 '+x.toFixed(2)+' '+yPos.toFixed(2)+' Tm '+pdfLiteral(str)+' Tj ET');
+  function drawText(str, fontKey, sizePt, x, yPos, colorRgb, charSpacingPt){
+    const tc = charSpacingPt ? charSpacingPt.toFixed(3)+' Tc ' : '';
+    const prefix = charSpacingPt ? 'q ' : '';
+    const suffix = charSpacingPt ? ' Q' : '';
+    ops.push(prefix+'BT /'+fontKey+' '+sizePt.toFixed(2)+' Tf '+tc+(colorRgb||BODY)+' rg 1 0 0 1 '+x.toFixed(2)+' '+yPos.toFixed(2)+' Tm '+pdfLiteral(str)+' Tj ET'+suffix);
   }
   function drawLine(x1,y1,x2,y2,widthPt,colorRgb){
     ops.push('q '+widthPt.toFixed(2)+' w '+(colorRgb||theme.secRuleColor)+' RG '+x1.toFixed(2)+' '+y1.toFixed(2)+' m '+x2.toFixed(2)+' '+y2.toFixed(2)+' l S Q');
@@ -6225,41 +6324,7 @@ function drawDoc(sc, blocks, photo){
     ops.push('q '+fillRgb+' rg '+x.toFixed(2)+' '+yPos.toFixed(2)+' '+w.toFixed(2)+' '+h.toFixed(2)+' re f Q');
   }
 
-  const p = cv.personal;
-  const fullName = ((p.prenom||'')+' '+(p.nom||'')).trim() || D().yourName;
-  const nameStr = theme.nameUpper ? fullName.toUpperCase() : fullName;
-  const nameSize = 17.0 * f, nameStep = 19.55 * f;
-  const titleSize = 10.5 * f, metaSize = 8.5 * f;
-  const photoSize = photo ? 70.87*f : 0, photoGap = photo ? 19.84*sc.p : 0;
-  const hdrX = (photo && photo.pos==='left') ? (mx + photoSize + photoGap) : mx;
-  const hdrW = contentW - (photo ? photoSize+photoGap : 0);
   const centerHdr = theme.centerHdr;
-  const topPad = (tpl==='corporate'?4.5*s:0);
-  const nameLines = wrapPdfLines(nameStr, F_BOLD, nameSize, hdrW);
-  let titleLines = [];
-  const tFont = theme.titleItalic ? F_BITAL : F_BOLD;
-  if((p.jobTitle||'').trim()){
-    const rawTitle = p.jobTitle.trim();
-    const titleStr = theme.titleUpper ? rawTitle.toUpperCase() : rawTitle;
-    titleLines = wrapPdfLines(titleStr, tFont, titleSize, hdrW);
-  }
-  const metaStr = buildMetaLinePlain();
-  const metaLines = metaStr ? wrapPdfLines(metaStr, F_REG, metaSize, hdrW) : [];
-  const hdrAlign = computePdfHeaderAlignment({
-    yTop: y,
-    topPad,
-    nameSize,
-    nameStep,
-    nameLineCount: nameLines.length,
-    titleSize,
-    titleLineCount: titleLines.length,
-    metaSize,
-    metaLineCount: metaLines.length,
-    photoSize,
-    scaleF: f,
-    scaleS: s,
-    isCorporate: tpl === 'corporate',
-  });
   const photoTop = hdrAlign.photoTop;
   const nameStartTy = hdrAlign.nameStartTy;
   const hdrRuleY = hdrAlign.hdrRuleY;
@@ -6270,7 +6335,7 @@ function drawDoc(sc, blocks, photo){
   }
 
   if(photo){
-    const px = photo.pos==='left' ? mx : (W - mx - photoSize);
+    const px = photo.pos==='left' ? (mx + padX) : (W - mx - padX - photoSize);
     const py = photoTop - photoSize;
     ops.push('q');
     if(photo.shape==='circle'){
@@ -6301,21 +6366,20 @@ function drawDoc(sc, blocks, photo){
   }
 
   let ty = nameStartTy;
-  const padX = tpl==='corporate' ? 6*sc.p : 0;
   nameLines.forEach((ln,i)=>{
     if(i>0) ty -= nameStep;
-    const nw = measurePdfText(ln, F_BOLD, nameSize);
-    const nx = centerHdr ? (hdrX + Math.max(0,(hdrW-nw)/2)) : (hdrX + padX);
-    drawText(ln, F_BOLD, nameSize, nx, ty, theme.nameColor);
+    const nw = measurePdfText(ln, F_BOLD, nameSize, nameTrack);
+    const nx = centerHdr ? (hdrX + Math.max(0,(hdrW-nw)/2)) : hdrX;
+    drawText(ln, F_BOLD, nameSize, nx, ty, theme.nameColor, nameTrack);
   });
 
   if(titleLines.length){
     ty -= 13.0*f;
     titleLines.forEach((ln,i)=>{
       if(i>0) ty -= 12.2*f;
-      const tw = measurePdfText(ln, tFont, titleSize);
-      const tx = centerHdr ? (hdrX + Math.max(0,(hdrW-tw)/2)) : (hdrX + padX);
-      drawText(ln, tFont, titleSize, tx, ty, theme.titleColor);
+      const tw = measurePdfText(ln, tFont, titleSize, titleTrack);
+      const tx = centerHdr ? (hdrX + Math.max(0,(hdrW-tw)/2)) : hdrX;
+      drawText(ln, tFont, titleSize, tx, ty, theme.titleColor, titleTrack);
     });
   }
   if(metaLines.length){
@@ -6323,7 +6387,7 @@ function drawDoc(sc, blocks, photo){
     metaLines.forEach((ln,i)=>{
       if(i>0) ty -= 11.0*f;
       const mw = measurePdfText(ln, F_REG, metaSize);
-      const mx0 = centerHdr ? (hdrX + Math.max(0,(hdrW-mw)/2)) : (hdrX + padX);
+      const mx0 = centerHdr ? (hdrX + Math.max(0,(hdrW-mw)/2)) : hdrX;
       drawText(ln, F_REG, metaSize, mx0, ty, META_COLOR);
     });
   }
@@ -6336,12 +6400,12 @@ function drawDoc(sc, blocks, photo){
       const barH = 14.5 * f;
       const barBottom = cy - 11.5 * f;
       drawRect(colX, barBottom, colW, barH, theme.secHeadBg);
-      drawText(title, F_BOLD, 9.8*f, colX + 4.5*sc.p, cy - 9.2*f, theme.secHeadColor);
+      drawText(title, F_BOLD, 9.8*f, colX + 4.5*sc.p, cy - 9.2*f, theme.secHeadColor, secHeadTrack);
       drawLine(colX, barBottom, colX + colW, barBottom, theme.secRuleWidth, theme.secRuleColor);
       return barBottom - 4.5*s;
     }
     cy -= 9.8 * f;
-    drawText(title, F_BOLD, 9.8*f, colX, cy, theme.secHeadColor);
+    drawText(title, F_BOLD, 9.8*f, colX, cy, theme.secHeadColor, secHeadTrack);
     cy -= 2.5 * s;
     drawLine(colX, cy, colX + colW, cy, theme.secRuleWidth, theme.secRuleColor);
     cy -= 4.5 * s;
@@ -6349,96 +6413,79 @@ function drawDoc(sc, blocks, photo){
   }
 
   function drawEntryGroup(group, cy, colX, colW){
-    group.forEach(it=>{
-      if(it.k==='row'){
-        const rowSz = (it.isLang ? 8.7 : 9.2) * f;
+    const layout = prepareEntryGroupLayout(group, colW, sc, fonts);
+    layout.ops.forEach(op=>{
+      if(op.k==='row'){
         cy -= 11.5 * f;
-        const rFont = it.normalRight ? F_REG : F_BOLD;
-        const rw = it.right ? measurePdfText(it.right, rFont, rowSz) : 0;
-        const maxLeft = Math.max(40, colW - (rw ? rw+10 : 0));
-        const leftLines = wrapPdfLines(it.left, F_BOLD, rowSz, maxLeft);
-        drawText(leftLines[0]||'', F_BOLD, rowSz, colX, cy, ROW_COLOR);
-        if(it.right) drawText(it.right, rFont, rowSz, colX + colW - rw, cy, it.normalRight ? BODY : ROW_COLOR);
-        for(let i=1;i<leftLines.length;i++){
+        drawText(op.leftLines[0]||'', F_BOLD, op.rowSz, colX, cy, ROW_COLOR);
+        if(op.it.right) drawText(op.it.right, op.rFont, op.rowSz, colX + colW - op.rw, cy, op.it.normalRight ? BODY : ROW_COLOR);
+        for(let i=1;i<op.leftLines.length;i++){
           cy -= 11.5 * f;
-          drawText(leftLines[i], F_BOLD, rowSz, colX, cy, ROW_COLOR);
+          drawText(op.leftLines[i], F_BOLD, op.rowSz, colX, cy, ROW_COLOR);
         }
         cy -= 1.5 * s;
       }
-      else if(it.k==='sub'){
-        const sz = 8.7 * f;
-        wrapPdfLines(it.text, F_ITAL, sz, colW).forEach(ln=>{
+      else if(op.k==='sub'){
+        op.lines.forEach(ln=>{
           cy -= 11.5 * f;
-          drawText(ln, F_ITAL, sz, colX, cy, SUB_COLOR);
+          drawText(ln, F_ITAL, op.sz, colX, cy, SUB_COLOR);
         });
         cy -= 1.5 * s;
       }
-      else if(it.k==='italic'){
-        const sz = 8.7 * f;
-        wrapPdfLines(it.text, F_ITAL, sz, colW).forEach(ln=>{
+      else if(op.k==='italic'){
+        op.lines.forEach(ln=>{
           cy -= lh;
-          drawText(ln, F_ITAL, sz, colX, cy, BODY);
+          drawText(ln, F_ITAL, op.sz, colX, cy, BODY);
         });
         cy -= 1.5 * s;
       }
-      else if(it.k==='muted'){
-        const sz = 8.3 * f;
-        wrapPdfLines(it.text, F_REG, sz, colW).forEach(ln=>{
+      else if(op.k==='muted'){
+        op.lines.forEach(ln=>{
           cy -= subLh;
-          drawText(ln, F_REG, sz, colX, cy, META_COLOR);
+          drawText(ln, F_REG, op.sz, colX, cy, META_COLOR);
         });
         cy -= 1.5 * s;
       }
-      else if(it.k==='para'){
-        const sz = 8.7 * f;
-        wrapPdfLines(it.text, F_REG, sz, colW).forEach(ln=>{
+      else if(op.k==='para'){
+        op.lines.forEach(ln=>{
           cy -= lh;
-          drawText(ln, F_REG, sz, colX, cy, BODY);
+          drawText(ln, F_REG, op.sz, colX, cy, BODY);
         });
         cy -= 1.5 * s;
       }
-      else if(it.k==='bullet' || it.k==='subbullet'){
-        const isSub = it.k==='subbullet';
-        const bulletX = colX + (isSub?12:3)*f;
-        const textX   = colX + (isSub?21:11)*f;
-        const sz = (isSub?8.3:8.7)*f;
-        const step = isSub ? subLh : listLh;
-        const marker = isSub ? '\u2013' : '\u2022';
-        const textCol = isSub ? META_COLOR : BODY;
-        const availW = Math.max(40, colW - (isSub?21:11)*f);
-        if(it.boldPrefix && it.suffix !== undefined){
-          const wrapped = wrapLabelValLines(it.boldPrefix, it.suffix, F_BOLD, F_REG, sz, availW);
-          wrapped.lines.forEach((ln,i)=>{
-            cy -= step;
+      else if(op.k==='bullet' || op.k==='subbullet'){
+        const bulletX = colX + op.bulletOff;
+        const textX   = colX + op.indent;
+        const marker = op.isSub ? '\u2013' : '\u2022';
+        const textCol = op.isSub ? META_COLOR : BODY;
+        if(op.boldPrefix){
+          op.lines.forEach((ln,i)=>{
+            cy -= op.step;
             if(i===0){
-              drawText(marker, F_REG, sz, bulletX, cy, textCol);
-              drawText(it.boldPrefix, F_BOLD, sz, textX, cy, ROW_COLOR);
-              if(ln) drawText(ln, F_REG, sz, textX + wrapped.lw, cy, textCol);
+              drawText(marker, F_REG, op.sz, bulletX, cy, textCol);
+              drawText(op.boldPrefix, F_BOLD, op.sz, textX, cy, ROW_COLOR);
+              if(ln) drawText(ln, F_REG, op.sz, textX + op.lw, cy, textCol);
             } else {
-              drawText(ln, F_REG, sz, textX, cy, textCol);
+              drawText(ln, F_REG, op.sz, textX, cy, textCol);
             }
           });
         } else {
-          const lines = wrapPdfLines(it.text, F_REG, sz, availW);
-          lines.forEach((ln,i)=>{
-            cy -= step;
-            if(i===0) drawText(marker, F_REG, sz, bulletX, cy, textCol);
-            drawText(ln, F_REG, sz, textX, cy, textCol);
+          op.lines.forEach((ln,i)=>{
+            cy -= op.step;
+            if(i===0) drawText(marker, F_REG, op.sz, bulletX, cy, textCol);
+            drawText(ln, F_REG, op.sz, textX, cy, textCol);
           });
         }
-        cy -= (isSub?1.0:1.5)*s;
+        cy -= (op.isSub?1.0:1.5)*s;
       }
-      else if(it.k==='labelval'){
-        const sz = 8.7 * f;
-        const step = 12.18 * f;
-        const wrapped = wrapLabelValLines(it.label, it.val, F_BOLD, F_REG, sz, colW);
-        wrapped.lines.forEach((ln,i)=>{
-          cy -= step;
+      else if(op.k==='labelval'){
+        op.lines.forEach((ln,i)=>{
+          cy -= op.step;
           if(i===0){
-            drawText(it.label, F_BOLD, sz, colX, cy, ROW_COLOR);
-            if(ln) drawText(ln, F_REG, sz, colX + wrapped.lw, cy, BODY);
+            drawText(op.label, F_BOLD, op.sz, colX, cy, ROW_COLOR);
+            if(ln) drawText(ln, F_REG, op.sz, colX + op.lw, cy, BODY);
           } else {
-            drawText(ln, F_REG, sz, colX, cy, BODY);
+            drawText(ln, F_REG, op.sz, colX, cy, BODY);
           }
         });
         cy -= 3.0 * s;
