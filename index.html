@@ -722,8 +722,15 @@ body.mobile .ats-checklist-wrap{order:5;}
 .pdf-rev-sec{background:var(--card-inner);border:1px solid var(--panel-border);border-radius:8px;padding:11px 12px;display:flex;flex-direction:column;gap:9px;}
 .pdf-rev-sec-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:6px;border-bottom:1px solid var(--panel-border);}
 .pdf-rev-sec-title{font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;display:flex;align-items:center;gap:7px;}
-.field.low-conf input,.field.low-conf textarea,.field.low-conf select{border-color:var(--warning);background:rgba(245,158,11,.06);}
+.field.low-conf input,.field.low-conf textarea,.field.low-conf select{border-color:var(--danger);background:rgba(239,68,68,.06);}
+.field.med-conf input,.field.med-conf textarea,.field.med-conf select{border-color:var(--warning);background:rgba(245,158,11,.06);}
 .field-label-row{display:flex;justify-content:space-between;align-items:center;gap:6px;}
+.pdf-card-issues{background:var(--warning-soft);border:1px solid var(--warning);border-radius:6px;padding:6px 9px;margin-bottom:8px;display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:.69rem;color:var(--text-primary);}
+.pdf-card-issue-pill{display:inline-flex;align-items:center;gap:4px;font-weight:600;}
+.btn-suggest-move{border-color:var(--warning)!important;background:var(--warning-soft)!important;color:var(--warning)!important;font-weight:700!important;}
+.pdf-card-source{margin-top:8px;font-size:.69rem;color:var(--text-muted);background:var(--field-bg);border:1px solid var(--panel-border);border-radius:6px;padding:5px 8px;}
+.pdf-card-source summary{cursor:pointer;font-weight:600;user-select:none;}
+.pdf-card-source pre{margin:6px 0 0;white-space:pre-wrap;font-family:monospace;font-size:.68rem;color:var(--text-secondary);}
 .pdf-raw-drawer{background:var(--field-bg);border:1px solid var(--panel-border);border-radius:7px;padding:7px 10px;font-size:.72rem;}
 .pdf-raw-drawer summary{cursor:pointer;font-weight:700;color:var(--text-secondary);user-select:none;}
 .pdf-raw-text{margin-top:8px;max-height:160px;overflow-y:auto;white-space:pre-wrap;font-family:monospace;font-size:.7rem;color:var(--text-muted);background:var(--card-inner);padding:8px;border-radius:5px;border:1px solid var(--panel-border);}
@@ -1928,7 +1935,16 @@ const I18N_EN = {
 "Placement automatique": "Automatic placement",
 "Afficher sur toute la largeur": "Display across full width",
 "Colonne gauche": "Left column",
-"Colonne droite": "Right column"
+"Colonne droite": "Right column",
+"Inverser": "Swap",
+"Inverser Poste / Entreprise": "Swap Position / Company",
+"Inverser Diplôme / Établissement": "Swap Degree / Institution",
+"Déplacer vers Formation": "Move to Education",
+"Déplacer vers Expériences": "Move to Experience",
+"Texte source extrait": "Extracted source block",
+"Recommandé": "Recommended",
+"Format non pris en charge": "Unsupported format",
+"Fichier PDF protégé": "Protected PDF file"
 };
 function t(s){
   let r = (LANG==='en' && Object.prototype.hasOwnProperty.call(I18N_EN,s)) ? I18N_EN[s] : s;
@@ -7455,18 +7471,30 @@ async function extractWithPdfJs(bytes){
       if(vp && vp.width) maxPageW = Math.max(maxPageW, vp.width);
       const pageH = (vp && vp.height) ? vp.height : 841.89;
       const tc = await page.getTextContent();
+      const styles = tc.styles || {};
       (tc.items || []).forEach(it=>{
         const str = String(it.str || '');
         if(!str.trim()) return;
         const tr = it.transform || [1,0,0,1,0,0];
         const x = tr[4] || 0;
         const yPdf = tr[5] || 0;
+        const rawFs = Math.hypot(tr[0] || 0, tr[1] || 0) || it.height || 10;
+        const fontSize = (rawFs > 0 && rawFs < 120) ? rawFs : 10;
+        const fName = String(it.fontName || '');
+        const st = (fName && styles[fName]) ? styles[fName] : {};
+        const fontFamily = String(st.fontFamily || '');
+        const isBold = /bold|black|heavy|semibold|demi|700|800|900/i.test(fName + ' ' + fontFamily);
+        const isItalic = /italic|oblique/i.test(fName + ' ' + fontFamily);
         items.push({
           str,
           x,
           y: Math.max(0, pageH - yPdf),
-          w: it.width || (str.length * 4.8),
-          h: it.height || 10,
+          w: it.width || (str.length * fontSize * 0.48),
+          h: it.height || fontSize,
+          fontSize,
+          fontName: fName || undefined,
+          isBold,
+          isItalic,
           page: p
         });
       });
@@ -7543,27 +7571,72 @@ function decodePdfHexLiteral(hex){
   return out;
 }
 
-function parsePdfContentStreamToItems(streamText, pageNum, pageHeight){
+function extractPdfFontMap(latin1){
+  const map = {};
+  const baseFontsByObj = {};
+  const objFontRe = /(\d+)\s+0\s+obj\b[\s\S]*?\/BaseFont\s*\/([^\s/>\[\]()]+)/g;
+  let om;
+  while((om = objFontRe.exec(latin1)) !== null){
+    baseFontsByObj[om[1]] = om[2];
+  }
+  const resFontRe = /\/([A-Za-z0-9_]+)\s+(\d+)\s+0\s+R/g;
+  let rm;
+  while((rm = resFontRe.exec(latin1)) !== null){
+    const base = baseFontsByObj[rm[2]];
+    if(base){
+      map[rm[1]] = {
+        baseFont: base,
+        isBold: /bold|black|heavy|semibold|demi/i.test(base),
+        isItalic: /italic|oblique/i.test(base)
+      };
+    }
+  }
+  return map;
+}
+
+function parsePdfContentStreamToItems(streamText, pageNum, pageHeight, fontMap){
   pageHeight = pageHeight || 841.89;
+  fontMap = fontMap || {};
   const items = [];
   const btBlocks = streamText.match(/\bBT\b[\s\S]*?\bET\b/g) || [];
   btBlocks.forEach(block=>{
-    let curX = 0, curYPdf = 0, leading = 14;
-    const tokenRegex = /(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+Tm|(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(Td|TD)|(-?\d+(?:\.\d+)?)\s+TL|(T\*)|\[([\s\S]*?)\]\s*TJ|\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\)\s*(Tj|')|<([0-9A-Fa-f\s]+)>\s*Tj/g;
+    let curX = 0, curYPdf = 0, leading = 14, curFontName = '', curFontSize = 10;
+    const tokenRegex = /\/([A-Za-z0-9_]+)\s+(-?\d+(?:\.\d+)?)\s+Tf|(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+Tm|(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(Td|TD)|(-?\d+(?:\.\d+)?)\s+TL|(T\*)|\[([\s\S]*?)\]\s*TJ|\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\)\s*(Tj|')|<([0-9A-Fa-f\s]+)>\s*Tj/g;
+    const pushItem = (str)=>{
+      const fInfo = fontMap[curFontName];
+      const defaultBold = /^(F2|F5|F7|F8)$/i.test(curFontName);
+      const defaultItalic = /^(F3|F6)$/i.test(curFontName);
+      items.push({
+        str,
+        x: curX,
+        y: Math.max(0, pageHeight - curYPdf),
+        w: str.length * curFontSize * 0.48,
+        h: curFontSize,
+        fontSize: curFontSize,
+        fontName: curFontName || undefined,
+        isBold: fInfo ? fInfo.isBold : defaultBold,
+        isItalic: fInfo ? fInfo.isItalic : defaultItalic,
+        page: pageNum
+      });
+    };
     let m;
     while((m = tokenRegex.exec(block)) !== null){
-      if(m[5]!==undefined && m[6]!==undefined){
-        curX = parseFloat(m[5]); curYPdf = parseFloat(m[6]);
+      if(m[1]!==undefined && m[2]!==undefined){
+        curFontName = m[1];
+        const fs = Math.abs(parseFloat(m[2]));
+        if(fs>0 && fs<120) curFontSize = fs;
       } else if(m[7]!==undefined && m[8]!==undefined){
-        const tx = parseFloat(m[7]), ty = parseFloat(m[8]);
+        curX = parseFloat(m[7]); curYPdf = parseFloat(m[8]);
+      } else if(m[9]!==undefined && m[10]!==undefined){
+        const tx = parseFloat(m[9]), ty = parseFloat(m[10]);
         curX += tx; curYPdf += ty;
-        if(m[9]==='TD' && ty!==0) leading = Math.abs(ty);
-      } else if(m[10]!==undefined){
-        leading = Math.abs(parseFloat(m[10]));
-      } else if(m[11]==='T*'){
-        curYPdf -= leading;
+        if(m[11]==='TD' && ty!==0) leading = Math.abs(ty);
       } else if(m[12]!==undefined){
-        const arrContent = m[12];
+        leading = Math.abs(parseFloat(m[12]));
+      } else if(m[13]==='T*'){
+        curYPdf -= leading;
+      } else if(m[14]!==undefined){
+        const arrContent = m[14];
         let joined = '';
         const subRe = /\(((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*)\)|<([0-9A-Fa-f\s]+)>|(-?\d+(?:\.\d+)?)/g;
         let sm;
@@ -7572,23 +7645,17 @@ function parsePdfContentStreamToItems(streamText, pageNum, pageHeight){
           else if(sm[2]!==undefined) joined += decodePdfHexLiteral(sm[2]);
           else if(sm[3]!==undefined && parseFloat(sm[3]) < -180 && !joined.endsWith(' ')) joined += ' ';
         }
-        if(joined.trim()){
-          items.push({ str:joined, x:curX, y:Math.max(0, pageHeight - curYPdf), w:joined.length*4.8, page:pageNum });
-        }
-      } else if(m[13]!==undefined){
-        if(m[13]==="'") curYPdf -= leading;
+        if(joined.trim()) pushItem(joined);
+      } else if(m[15]!==undefined){
+        if(m[15]==="'") curYPdf -= leading;
         const litMatch = /^\(((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*)\)/.exec(m[0]);
         if(litMatch){
           const decoded = decodePdfWinAnsiLiteral(litMatch[1]);
-          if(decoded.trim()){
-            items.push({ str:decoded, x:curX, y:Math.max(0, pageHeight - curYPdf), w:decoded.length*4.8, page:pageNum });
-          }
+          if(decoded.trim()) pushItem(decoded);
         }
-      } else if(m[14]!==undefined){
-        const decoded = decodePdfHexLiteral(m[14]);
-        if(decoded.trim()){
-          items.push({ str:decoded, x:curX, y:Math.max(0, pageHeight - curYPdf), w:decoded.length*4.8, page:pageNum });
-        }
+      } else if(m[16]!==undefined){
+        const decoded = decodePdfHexLiteral(m[16]);
+        if(decoded.trim()) pushItem(decoded);
       }
     }
   });
@@ -7632,6 +7699,7 @@ async function extractPdfTextNativeFromBytes(bytes){
   }
   const pageMatches = latin1.match(/\/Type\s*\/Page\b(?!s)/g);
   const pageCount = pageMatches ? Math.max(1, pageMatches.length) : 1;
+  const fontMap = extractPdfFontMap(latin1);
   const items = [];
   let streamPageIdx = 1;
   const streamRegex = /<<([\s\S]*?)>>\s*stream\r?\n/g;
@@ -7654,7 +7722,7 @@ async function extractPdfTextNativeFromBytes(bytes){
       decodedStr = latin1.slice(startOffset, sliceEnd);
     }
     if(decodedStr && decodedStr.indexOf('BT')>=0 && decodedStr.indexOf('ET')>=0){
-      const pItems = parsePdfContentStreamToItems(decodedStr, Math.min(pageCount, streamPageIdx), 841.89);
+      const pItems = parsePdfContentStreamToItems(decodedStr, Math.min(pageCount, streamPageIdx), 841.89, fontMap);
       if(pItems.length){
         pItems.forEach(it=>items.push(it));
         streamPageIdx++;
@@ -7664,18 +7732,164 @@ async function extractPdfTextNativeFromBytes(bytes){
   return { pageCount, pageWidth:595.28, items };
 }
 
-/* ---------- SPATIAL READING ORDER & INTELLIGENT CV PARSER ---------- */
+/* ---------- SPATIAL READING ORDER & LAYOUT-AWARE SEMANTIC ENGINE ---------- */
+function normPdfHeading(s){
+  return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/^[\d]+[\.\)\-\s]+/,'').replace(/[^a-z0-9\s&\/']/g,' ').replace(/\s+/g,' ').trim();
+}
+
+function classifyPdfHeading(line){
+  const trimmed = String(line||'').trim();
+  if(!trimmed || trimmed.length > 68) return {type:null, rawTitle:''};
+  if(/^[•\-\*▪▸◦–—]/.test(trimmed) || /@/.test(trimmed) || /\b(19|20)\d{2}\b/.test(trimmed)) return {type:null, rawTitle:''};
+  if(trimmed.indexOf('|')>=0){
+    const nonEmptyCols = trimmed.split('|').map(s=>s.trim()).filter(Boolean);
+    if(nonEmptyCols.length>=2) return {type:null, rawTitle:''};
+  }
+  const clean = normPdfHeading(trimmed.replace(/:$/,''));
+  if(!clean || clean.length < 3) return {type:null, rawTitle:''};
+
+  const exactMap = {
+    'contact':'contact','coordonnees':'contact','coordonnees & infos':'contact','informations personnelles':'contact',
+    'etat civil':'contact','contact details':'contact','personal details':'contact','personal information':'contact',
+    'profil':'summary','profil professionnel':'summary','resume':'summary','resume professionnel':'summary',
+    'a propos':'summary','a propos de moi':'summary','objectif':'summary','objectif professionnel':'summary',
+    'synthese':'summary','profile':'summary','professional profile':'summary','summary':'summary',
+    'professional summary':'summary','executive summary':'summary','about me':'summary','objective':'summary','career objective':'summary',
+    'experience':'experiences','experiences':'experiences','experience professionnelle':'experiences',
+    'experiences professionnelles':'experiences','parcours professionnel':'experiences','emplois et stages':'experiences',
+    'experiences & stages':'experiences','stages':'experiences','work experience':'experiences','professional experience':'experiences',
+    'employment history':'experiences','career history':'experiences','work history':'experiences','relevant experience':'experiences',
+    'formation':'education','formations':'education','formation academique':'education','formations academiques':'education',
+    'education':'education','education & formation':'education','education and training':'education',
+    'diplomes':'education','diplomes et formations':'education','etudes':'education','scolarite':'education',
+    'parcours academique':'education','academic background':'education','qualifications':'education',
+    'competences':'skills','competences cles':'skills','competences techniques':'skills',
+    'competences professionnelles':'skills','competences techniques et fonctionnelles':'skills',
+    'savoir faire':'skills','skills':'skills','technical skills':'skills','hard skills':'skills',
+    'core competencies':'skills','key skills':'skills','expertise':'skills',
+    'outils':'tools','logiciels':'tools','outils & logiciels':'tools','outils et logiciels':'tools',
+    'outils informatiques':'tools','stack technique':'tools','technologies':'tools','tools':'tools',
+    'tools & software':'tools','software':'tools','tech stack':'tools',
+    'qualites':'qualities','qualites personnelles':'qualities','atouts':'qualities','savoir etre':'qualities',
+    'soft skills':'qualities','strengths':'qualities',
+    'langues':'languages','competences linguistiques':'languages','languages':'languages',
+    'certifications':'certifications','certification':'certifications','certificats':'certifications',
+    'certifications & formations':'certifications','formations & certifications':'certifications',
+    'licenses & certifications':'certifications','certifications and licenses':'certifications',
+    'projets':'projects','projets academiques':'projects','projets personnels':'projects','projets & realisations':'projects',
+    'realisations':'projects','projects':'projects','key projects':'projects','academic projects':'projects','personal projects':'projects',
+    'activites':'activities','activites & engagement associatif':'activities','activites / engagement associatif':'activities',
+    'engagement associatif':'activities','benevolat':'activities','vie associative':'activities','activities':'activities',
+    'activities / volunteering':'activities','volunteering':'activities','volunteer experience':'activities','extracurricular activities':'activities',
+    "centres d'interet":'interests','centres d interet':'interests',"centres d'interets":'interests','centres d interets':'interests',
+    'interets':'interests','loisirs':'interests','hobbies':'interests','interests':'interests','hobbies & interests':'interests'
+  };
+  if(exactMap[clean]) return {type:exactMap[clean], rawTitle:trimmed.replace(/:$/,'').trim()};
+
+  const customPatterns = [
+    'publications','publications & conferences','conferences','distinctions','prix','prix & distinctions',
+    'recompenses','brevets','references','awards','honors','honours','honors & awards','patents',
+    'publications and conferences','research','recherche','enseignements','teaching','affiliations'
+  ];
+  if(customPatterns.indexOf(clean)>=0){
+    return {type:'custom', rawTitle:trimmed.replace(/^[\d]+[\.\)\-\s]+/,'').replace(/:$/,'').trim()};
+  }
+  return {type:null, rawTitle:''};
+}
+
+function groupPdfVisualRows(items, pageWidth, zone){
+  if(!items || !items.length) return { rows:[], lines:[], tableRows:0 };
+  const sortedByY = items.slice().sort((a,b)=>(a.y !== b.y ? a.y - b.y : a.x - b.x));
+  const rowGroups = [];
+  sortedByY.forEach(it=>{
+    const last = rowGroups[rowGroups.length-1];
+    if(last && Math.abs(last[0].y - it.y) <= 4.5) last.push(it);
+    else rowGroups.push([it]);
+  });
+  let tableRows = 0;
+  const rows = [];
+  const lines = [];
+  let prevY = rowGroups[0][0].y;
+
+  rowGroups.forEach((group, gIdx)=>{
+    group.sort((a,b)=>a.x-b.x);
+    const cells = [];
+    let curChunk = [group[0]];
+    const flushCell = (chunk)=>{
+      const text = chunk.map(c=>c.str).join(' ').replace(/\s+/g,' ').trim();
+      if(!text) return;
+      const startX = chunk[0].x;
+      const lastIt = chunk[chunk.length-1];
+      const endX = lastIt.x + (lastIt.w || lastIt.str.length * 4.5);
+      const avgFs = chunk.reduce((acc,c)=>acc+(c.fontSize||c.h||10),0)/chunk.length;
+      const anyBold = chunk.some(c=>!!c.isBold);
+      const allItalic = chunk.every(c=>!!c.isItalic);
+      const isRightAligned = startX >= pageWidth * 0.56 ||
+        (cells.length > 0 && startX - (cells[cells.length-1].x + cells[cells.length-1].w) > 40);
+      cells.push({ text, x:startX, w:Math.max(4, endX - startX), isBold:anyBold, isItalic:allItalic, fontSize:avgFs, isRightAligned });
+    };
+    for(let i=1;i<group.length;i++){
+      const prev = group[i-1];
+      const prevEnd = prev.x + (prev.w || prev.str.length*4.5);
+      const gap = group[i].x - prevEnd;
+      const hasExistingSep = /[|•·—–-]$/.test(prev.str.trim()) || /^[|•·—–-]/.test(group[i].str.trim());
+      if(gap > 16 && !hasExistingSep){
+        flushCell(curChunk);
+        curChunk = [group[i]];
+      } else {
+        curChunk.push(group[i]);
+      }
+    }
+    flushCell(curChunk);
+    if(!cells.length) return;
+    if(cells.length >= 3) tableRows++;
+
+    const rowY = group[0].y;
+    const gapAbove = gIdx===0 ? 0 : Math.max(0, rowY - prevY);
+    prevY = rowY;
+    const lineStr = cells.map(c=>c.text).join(' | ').trim();
+    const firstCell = cells[0], lastCell = cells[cells.length-1];
+    let maxFont = 10;
+    cells.forEach(c=>{ if(c.fontSize > maxFont) maxFont = c.fontSize; });
+    rows.push({
+      text: lineStr,
+      page: group[0].page || 1,
+      y: rowY,
+      xMin: firstCell.x,
+      xMax: lastCell.x + lastCell.w,
+      gapAbove,
+      fontSize: maxFont,
+      isBold: cells.some(c=>c.isBold),
+      isItalic: cells.every(c=>c.isItalic),
+      cells,
+      columnZone: zone
+    });
+    lines.push(lineStr);
+  });
+  return { rows, lines, tableRows };
+}
+
 function reconstructReadingOrderFromItems(items, pageWidth){
   pageWidth = pageWidth || 595.28;
-  const cleanItems = (items||[]).map(it=>({
-    str: String(it.str||'').replace(/\s+/g,' ').trim(),
-    x: +it.x || 0,
-    y: +it.y || 0,
-    w: +it.w || 20,
-    page: +it.page || 1
-  })).filter(it=>it.str.length>0);
+  const cleanItems = (items||[]).map(it=>{
+    const fs = Number(it.fontSize) || Number(it.h) || 10;
+    const str = String(it.str||'').replace(/\s+/g,' ').trim();
+    return {
+      str,
+      x: Number(it.x) || 0,
+      y: Number(it.y) || 0,
+      w: it.w !== undefined ? Number(it.w) : str.length * (fs * 0.48),
+      h: Number(it.h) || fs,
+      fontSize: fs,
+      fontName: it.fontName,
+      isBold: !!it.isBold,
+      isItalic: !!it.isItalic,
+      page: Number(it.page) || 1
+    };
+  }).filter(it=>it.str.length>0);
 
-  if(!cleanItems.length) return { text:'', detectedLayout:'scanned' };
+  if(!cleanItems.length) return { text:'', detectedLayout:'scanned', rows:[] };
 
   const byPage = new Map();
   cleanItems.forEach(it=>{
@@ -7685,88 +7899,936 @@ function reconstructReadingOrderFromItems(items, pageWidth){
 
   let twoColPages = 0, tableRowsCount = 0;
   const pageTexts = [];
+  const allRows = [];
+
   Array.from(byPage.keys()).sort((a,b)=>a-b).forEach(p=>{
     const pItems = byPage.get(p);
-    const midX = pageWidth * 0.46;
-    const gutterMin = pageWidth * 0.36, gutterMax = pageWidth * 0.54;
+    const candidateMids = [pageWidth * 0.46, pageWidth * 0.38];
+    let bestMidX = pageWidth * 0.46;
+    let bestSplit = { isTwoCol:false, splitY:0, isFullHeightSidebar:false };
 
-    let firstHeadingY = Infinity;
+    let firstMainHeadingY = Infinity;
     pItems.forEach(it=>{
       const h = classifyPdfHeading(it.str);
-      if(h.type && h.type !== 'custom'){
-        if(it.y < firstHeadingY) firstHeadingY = it.y;
+      if(h.type && h.type !== 'custom' && h.type !== 'contact'){
+        if(it.y < firstMainHeadingY) firstMainHeadingY = it.y;
       }
     });
-    const headerCutoffY = (firstHeadingY !== Infinity && firstHeadingY > 25) ? Math.max(90, firstHeadingY - 6) : 110;
-    const bodyItems = pItems.filter(it=>it.y > headerCutoffY);
+    const headerCutoffY = (firstMainHeadingY !== Infinity && firstMainHeadingY > 25) ? Math.max(90, firstMainHeadingY - 6) : 110;
 
-    let leftCount = 0, rightCount = 0, crossingGutter = 0, leftHeadings = 0, rightHeadings = 0;
-    bodyItems.forEach(it=>{
-      const endX = it.x + (it.w || it.str.length*4.5);
-      const isHeading = classifyPdfHeading(it.str).type !== null;
-      if(it.x < gutterMin && endX > gutterMax) crossingGutter++;
-      else if(it.x < midX){
-        leftCount++;
-        if(isHeading) leftHeadings++;
-      } else {
-        rightCount++;
-        if(isHeading) rightHeadings++;
+    for(let cm=0; cm<candidateMids.length; cm++){
+      const midX = candidateMids[cm];
+      const gutterMin = midX - pageWidth * 0.08;
+      const gutterMax = midX + pageWidth * 0.08;
+
+      const analyzeBand = (bandItems)=>{
+        let leftCount = 0, rightCount = 0, crossing = 0, leftHeadings = 0, rightHeadings = 0;
+        bandItems.forEach(it=>{
+          const endX = it.x + (it.w || it.str.length * 4.5);
+          const ht = classifyPdfHeading(it.str).type;
+          const isHeading = ht !== null && ht !== 'contact';
+          if(it.x < gutterMin && endX > gutterMax) crossing++;
+          else if(it.x < midX){ leftCount++; if(isHeading) leftHeadings++; }
+          else { rightCount++; if(isHeading) rightHeadings++; }
+        });
+        return { leftCount, rightCount, crossing, leftHeadings, rightHeadings };
+      };
+
+      const bodyItems = pItems.filter(it=>it.y > headerCutoffY);
+      const bodyStats = analyzeBand(bodyItems);
+      const topItems = pItems.filter(it=>it.y <= headerCutoffY);
+      const topStats = analyzeBand(topItems);
+
+      if(bodyItems.length>=6 && bodyStats.leftCount>=3 && bodyStats.rightCount>=3 && bodyStats.leftHeadings>=1 && bodyStats.rightHeadings>=1 && bodyStats.crossing<=Math.floor(bodyItems.length*0.15)){
+        bestMidX = midX;
+        bestSplit = {
+          isTwoCol: true,
+          splitY: headerCutoffY,
+          isFullHeightSidebar: topStats.crossing===0 && topItems.length>=2 && topStats.leftCount>=1 && topStats.rightCount>=1
+        };
+        break;
       }
-    });
-    const isTwoCol = bodyItems.length>=6 && leftCount>=3 && rightCount>=3 && leftHeadings>=1 && rightHeadings>=1 && crossingGutter<=Math.floor(bodyItems.length*0.15);
-    if(isTwoCol){
+
+      const fullStats = analyzeBand(pItems);
+      if(pItems.length>=6 && fullStats.leftCount>=3 && fullStats.rightCount>=3 && fullStats.leftHeadings>=1 && fullStats.rightHeadings>=1 && fullStats.crossing<=Math.floor(pItems.length*0.12)){
+        bestMidX = midX;
+        bestSplit = { isTwoCol:true, splitY:0, isFullHeightSidebar:true };
+        break;
+      }
+
+      const headingYs = Array.from(new Set(pItems.filter(it=>{
+        const ht = classifyPdfHeading(it.str).type;
+        return ht !== null && ht !== 'contact';
+      }).map(it=>Math.round(it.y)))).sort((a,b)=>a-b);
+
+      for(let hi=0; hi<headingYs.length; hi++){
+        const hy = headingYs[hi];
+        if(hy < 160) continue;
+        const lowerBand = pItems.filter(it=>it.y >= hy - 4);
+        const lowerStats = analyzeBand(lowerBand);
+        if(lowerBand.length>=6 && lowerStats.leftCount>=2 && lowerStats.rightCount>=2 && lowerStats.leftHeadings>=1 && lowerStats.rightHeadings>=1 && lowerStats.crossing===0){
+          bestMidX = midX;
+          bestSplit = { isTwoCol:true, splitY:hy - 4, isFullHeightSidebar:false };
+          break;
+        }
+      }
+      if(bestSplit.isTwoCol) break;
+    }
+
+    if(bestSplit.isTwoCol){
       twoColPages++;
-      const hLines = groupPdfLines(pItems.filter(it=>it.y<=headerCutoffY));
-      const lLines = groupPdfLines(bodyItems.filter(it=>it.x<midX));
-      const rLines = groupPdfLines(bodyItems.filter(it=>it.x>=midX));
-      pageTexts.push(hLines.lines.concat(lLines.lines, rLines.lines).join('\n'));
-      tableRowsCount += hLines.tableRows + lLines.tableRows + rLines.tableRows;
+      if(bestSplit.isFullHeightSidebar){
+        const leftAll = pItems.filter(it=>it.x < bestMidX);
+        const rightAll = pItems.filter(it=>it.x >= bestMidX);
+        const findFirstSecY = (colItems)=>{
+          let minY = Infinity;
+          colItems.forEach(it=>{
+            const ht = classifyPdfHeading(it.str).type;
+            if(ht && ht !== 'contact' && it.y < minY) minY = it.y;
+          });
+          return minY;
+        };
+        const leftSecY = findFirstSecY(leftAll), rightSecY = findFirstSecY(rightAll);
+        const isPreSec = (it, secY)=>it.y < secY - 4 && it.y <= 210;
+        const rHdr = rightAll.filter(it=>isPreSec(it, rightSecY));
+        const lHdr = leftAll.filter(it=>isPreSec(it, leftSecY));
+        const rBody = rightAll.filter(it=>!isPreSec(it, rightSecY));
+        const lBody = leftAll.filter(it=>!isPreSec(it, leftSecY));
+        const rMaxF = rHdr.length ? Math.max.apply(null, rHdr.map(i=>i.fontSize||10)) : 0;
+        const lMaxF = lHdr.length ? Math.max.apply(null, lHdr.map(i=>i.fontSize||10)) : 0;
+        const hdrFirst = rMaxF >= lMaxF ? rHdr : lHdr;
+        const hdrSecond = rMaxF >= lMaxF ? lHdr : rHdr;
+        const h1 = groupPdfVisualRows(hdrFirst, pageWidth, 'header');
+        const h2 = groupPdfVisualRows(hdrSecond, pageWidth, 'header');
+        const lRes = groupPdfVisualRows(lBody, pageWidth, 'left');
+        const rRes = groupPdfVisualRows(rBody, pageWidth, 'right');
+        const pageRows = h1.rows.concat(h2.rows, lRes.rows, rRes.rows);
+        pageRows.forEach(r=>allRows.push(r));
+        pageTexts.push(pageRows.map(r=>r.text).join('\n'));
+        tableRowsCount += h1.tableRows + h2.tableRows + lRes.tableRows + rRes.tableRows;
+      } else {
+        const topItems = pItems.filter(it=>it.y <= bestSplit.splitY);
+        const lowerItems = pItems.filter(it=>it.y > bestSplit.splitY);
+        const leftCol = lowerItems.filter(it=>it.x < bestMidX);
+        const rightCol = lowerItems.filter(it=>it.x >= bestMidX);
+        const topZone = bestSplit.splitY > 150 ? 'full' : 'header';
+        const tRes = groupPdfVisualRows(topItems, pageWidth, topZone);
+        const lRes = groupPdfVisualRows(leftCol, pageWidth, 'left');
+        const rRes = groupPdfVisualRows(rightCol, pageWidth, 'right');
+        const pageRows = tRes.rows.concat(lRes.rows, rRes.rows);
+        pageRows.forEach(r=>allRows.push(r));
+        pageTexts.push(pageRows.map(r=>r.text).join('\n'));
+        tableRowsCount += tRes.tableRows + lRes.tableRows + rRes.tableRows;
+      }
     } else {
-      const grouped = groupPdfLines(pItems);
+      const grouped = groupPdfVisualRows(pItems, pageWidth, 'full');
+      grouped.rows.forEach(r=>allRows.push(r));
       pageTexts.push(grouped.lines.join('\n'));
       tableRowsCount += grouped.tableRows;
     }
   });
 
   const detectedLayout = twoColPages>0 ? 'two-column' : (tableRowsCount>=3 ? 'table-heavy' : 'single-column');
-  return { text: pageTexts.join('\n\n'), detectedLayout };
+  return { text: pageTexts.join('\n\n'), detectedLayout, rows: allRows };
 }
 
-function groupPdfLines(items){
-  if(!items || !items.length) return { lines:[], tableRows:0 };
-  // Strict transitive sort by vertical coordinate (top-down y ascending / PDF Y descending), then X ascending
-  const sortedByY = items.slice().sort((a,b)=>(a.y !== b.y ? a.y - b.y : a.x - b.x));
-  // Cluster items sharing the same Y coordinate within ±4px tolerance
-  const rowGroups = [];
-  sortedByY.forEach(it=>{
-    const last = rowGroups[rowGroups.length-1];
-    if(last && Math.abs(last[0].y - it.y) <= 4) last.push(it);
-    else rowGroups.push([it]);
-  });
-  let tableRows = 0;
-  const lines = [];
-  rowGroups.forEach(group=>{
-    group.sort((a,b)=>a.x-b.x);
-    let distinctCols = 1;
-    let lineStr = '';
-    for(let i=0;i<group.length;i++){
-      if(i===0) lineStr = group[0].str;
-      else {
-        const prev = group[i-1];
-        const gap = group[i].x - (prev.x + (prev.w||prev.str.length*4.5));
-        const hasExistingSep = /[|•·—–-]$/.test(prev.str.trim()) || /^[|•·—–-]/.test(group[i].str.trim());
-        if(gap > 16 && !hasExistingSep){
-          distinctCols++;
-          lineStr += ' | ' + group[i].str;
-        } else {
-          lineStr += ' ' + group[i].str;
-        }
+/* ---------- COMPREHENSIVE MULTILINGUAL DATE ENGINE ---------- */
+const PDF_MONTH_PATTERN = '(?:janvier|janv\\.?|f[eé]vrier|f[eé]vr?\\.?|mars|avr(?:il)?|mai|juin|juillet|juil\\.?|ao[uû]t|septembre|sept\\.?|sep\\.?|octobre|oct\\.?|novembre|nov\\.?|d[eé]cembre|d[eé]c\\.?|january|jan\\.?|february|feb\\.?|march|mar\\.?|april|apr\\.?|may|june|jun\\.?|july|jul\\.?|august|aug\\.?|september|october|november|december)';
+const PDF_DATE_TOK = '(?:(?:0?[1-9]|[12]\\d|3[01])[\\/.\\-](?:0?[1-9]|1[0-2])[\\/.\\-](?:19|20)\\d{2}|(?:0?[1-9]|1[0-2])[\\/.\\-](?:19|20)\\d{2}|(?:19|20)\\d{2}-(?:0?[1-9]|1[0-2])|' + PDF_MONTH_PATTERN + '\\.?\\s*(?:19|20)\\d{2}|\\b(?:19|20)\\d{2}\\b)';
+const PDF_CUR_TOK = "(?:pr[eé]sent|aujourd['’]?hui|actuel(?:lement)?|en\\s+cours|[aà]\\s+ce\\s+jour|maintenant|current(?:ly)?|present|now|ongoing|to\\s+date|till\\s+date|still)";
+const PDF_ONGOING_PREFIX_RE = new RegExp('(?:^|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])((?:depuis|since|[aà]\\s+partir\\s+de|from)\\s+(' + PDF_DATE_TOK + '))(?=$|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])', 'i');
+const PDF_RANGE_RE = new RegExp('(?:\\b(?:de|du|from)\\s+)?(' + PDF_DATE_TOK + ')\\s*(?:[-–—~]|\\b(?:au|[aà]|to|until|jusqu[\'’](?:[aà]|au))\\b)\\s*(' + PDF_DATE_TOK + '|' + PDF_CUR_TOK + ')', 'i');
+const PDF_SHARED_YEAR_RANGE_RE = new RegExp('(?:\\b(?:de|du|from)\\s+)?(' + PDF_MONTH_PATTERN + ')\\s*(?:[-–—~]|\\b(?:au|[aà]|to|until)\\b)\\s*(' + PDF_MONTH_PATTERN + ')\\s+((?:19|20)\\d{2})\\b', 'i');
+const PDF_SEASON_QUARTER_RE = new RegExp('(?:^|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])((?:[eé]t[eé]|hiver|printemps|automne|summer|winter|spring|fall|autumn|Q[1-4]|T[1-4]|S[12])\\s+(?:19|20)\\d{2}(?:\\s*[-–—]\\s*(?:(?:[eé]t[eé]|hiver|printemps|automne|summer|winter|spring|fall|autumn|Q[1-4]|T[1-4]|S[12])\\s+)?(?:19|20)\\d{2})?)(?=$|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])', 'i');
+const PDF_FULL_DATE_EXACT_RE = new RegExp('^(' + PDF_DATE_TOK + ')$', 'i');
+const PDF_DATE_FIND_RE = new RegExp('(' + PDF_DATE_TOK + ')', 'i');
+const PDF_CURRENT_ONLY_RE = new RegExp('^' + PDF_CUR_TOK + '$', 'i');
+const PDF_PAREN_DATE_RE = new RegExp('[\\(\\[]\\s*(' + PDF_DATE_TOK + ')\\s*[\\)\\]]', 'i');
+const PDF_EDGE_DATE_RE = new RegExp('(?:^(' + PDF_DATE_TOK + ')\\s*[|—–\\-]\\s*(.+)$|^(.+?)\\s*[|—–\\-]\\s*(' + PDF_DATE_TOK + ')$)', 'i');
+
+function cleanPdfDateRemainder(before, after){
+  return (before + ' ' + after)
+    .replace(/\(\s*\)|\[\s*\]/g,'')
+    .replace(/\s*\|\s*\|\s*/g,' | ')
+    .replace(/\s*[|—–·•,;:]\s*$/,'').replace(/^\s*[|—–·•,;:]\s*/,'')
+    .replace(/\s+/g,' ').trim();
+}
+
+function extractPdfDateInfo(rawLine, opts){
+  opts = opts || {};
+  const line = String(rawLine||'').trim();
+  if(!line) return null;
+
+  const sm = PDF_SHARED_YEAR_RANGE_RE.exec(line);
+  if(sm){
+    const m1 = sm[1].trim(), m2 = sm[2].trim(), yr = sm[3].trim();
+    return {
+      dateDebut: m1 + ' ' + yr,
+      dateFin: m2 + ' ' + yr,
+      current: false,
+      rawDateText: sm[0].trim(),
+      rest: cleanPdfDateRemainder(line.slice(0, sm.index), line.slice(sm.index + sm[0].length)),
+      confidence: 'high',
+      isSingleDate: false,
+      isUnnormalized: false
+    };
+  }
+
+  const rm = PDF_RANGE_RE.exec(line);
+  if(rm){
+    const d1 = rm[1].trim(), d2 = rm[2].trim();
+    const isCur = PDF_CURRENT_ONLY_RE.test(d2);
+    return {
+      dateDebut: d1,
+      dateFin: isCur ? '' : d2,
+      current: isCur,
+      rawDateText: rm[0].trim(),
+      rest: cleanPdfDateRemainder(line.slice(0, rm.index), line.slice(rm.index + rm[0].length)),
+      confidence: 'high',
+      isSingleDate: false,
+      isUnnormalized: false
+    };
+  }
+
+  const om = PDF_ONGOING_PREFIX_RE.exec(line);
+  if(om){
+    const omStart = om.index + (om[0].length - om[1].length);
+    return {
+      dateDebut: om[2].trim(),
+      dateFin: '',
+      current: true,
+      rawDateText: om[1].trim(),
+      rest: cleanPdfDateRemainder(line.slice(0, omStart), line.slice(omStart + om[1].length)),
+      confidence: 'high',
+      isSingleDate: false,
+      isUnnormalized: false
+    };
+  }
+
+  const qm = PDF_SEASON_QUARTER_RE.exec(line);
+  if(qm){
+    const rawExpr = qm[1].trim();
+    const qmStart = qm.index + (qm[0].length - qm[1].length);
+    return {
+      dateDebut: rawExpr,
+      dateFin: '',
+      current: false,
+      rawDateText: rawExpr,
+      rest: cleanPdfDateRemainder(line.slice(0, qmStart), line.slice(qmStart + qm[1].length)),
+      confidence: 'medium',
+      isSingleDate: true,
+      isUnnormalized: true
+    };
+  }
+
+  const trimmedParen = line.replace(/^\((.*)\)$/,'$1').replace(/^\[(.*)\]$/,'$1').trim();
+  const exactM = PDF_FULL_DATE_EXACT_RE.exec(trimmedParen);
+  if(exactM){
+    const tok = exactM[1].trim();
+    return {
+      dateDebut: opts.defaultSingleAsEnd ? '' : tok,
+      dateFin: opts.defaultSingleAsEnd ? tok : '',
+      current: false,
+      rawDateText: line,
+      rest: '',
+      confidence: 'medium',
+      isSingleDate: true,
+      isUnnormalized: false
+    };
+  }
+
+  if(opts.allowLooseSingleDate){
+    const pm = PDF_PAREN_DATE_RE.exec(line);
+    if(pm){
+      const tok = pm[1].trim();
+      return {
+        dateDebut: opts.defaultSingleAsEnd ? '' : tok,
+        dateFin: opts.defaultSingleAsEnd ? tok : '',
+        current: false,
+        rawDateText: tok,
+        rest: cleanPdfDateRemainder(line.slice(0, pm.index), line.slice(pm.index + pm[0].length)),
+        confidence: 'medium',
+        isSingleDate: true,
+        isUnnormalized: false
+      };
+    }
+    const em = PDF_EDGE_DATE_RE.exec(line);
+    if(em){
+      const tok = (em[1] || em[4] || '').trim();
+      const rest = (em[2] || em[3] || '').trim();
+      if(tok && rest){
+        return {
+          dateDebut: opts.defaultSingleAsEnd ? '' : tok,
+          dateFin: opts.defaultSingleAsEnd ? tok : '',
+          current: false,
+          rawDateText: tok,
+          rest,
+          confidence: 'medium',
+          isSingleDate: true,
+          isUnnormalized: false
+        };
       }
     }
-    if(distinctCols >= 3) tableRows++;
-    lines.push(lineStr.trim());
+  }
+  return null;
+}
+
+function extractPdfDateRange(line){
+  const info = extractPdfDateInfo(line);
+  if(!info || info.isSingleDate) return null;
+  return { dateDebut:info.dateDebut, dateFin:info.dateFin, current:info.current, rest:info.rest };
+}
+
+/* ---------- SEMANTIC ENTITY SCORING & CLASSIFICATION ---------- */
+const PDF_INSTITUTION_RE = /(?:^|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])(universit[eé]|university|univ\.?|faculty|facult[eé]|[eé]cole(?:\s+(?:sup[eé]rieure|nationale|centrale|polytechnique|de\s+commerce|d['’]ing[eé]nieurs?))?|school\s+of|business\s+school|engineering\s+school|institut(?:e)?(?:\s+of|\s+de|\s+d['’]|\s+national|\s+sup[eé]rieur)?|acad[eé]mie|academy|college|coll[eè]ge|lyc[eé]e|polytechnique|polytechnic|sorbonne|centrale(?:sup[eé]lec)?|supelec|insa|iut|iae|ens|ensam|ensta|enseeiht|essec|hec|edhec|em\s*lyon|emlyon|skema|neoma|kedge|audencia|ieseg|sciences\s*po|cnam|afpa|epitech|epita|supinfo|estp|mines|ponts|t[eé]l[eé]com|le\s+wagon|openclassrooms|conservatoire|cambridge|oxford|mit|stanford|harvard|berkeley|eth\s+zurich|epfl)(?=$|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])/i;
+const PDF_DEGREE_RE = /(?:^|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])(master(?:e|['’]s)?|msc|m\.sc\.?|mba|ma|m\.a\.?|ms|m\.s\.?|meng|licence|bachelor(?:['’]s)?|b\.?a\.?|b\.?s\.?|b\.?sc\.?|b\.?eng\.?|bba|doctorat(?:e)?|ph\.?d\.?|th[eè]se|thesis|dipl[oô]me|diploma|degree|bts|dut|but|deug|deust|baccalaur[eé]at|bac\s*\+?\s*\d?|a-levels|gcse|classe\s+pr[eé]paratoire|pr[eé]pa|cpge|programme\s+grande\s+[eé]cole|grande\s+[eé]cole|titre\s+rncp|rncp|m1|m2|l1|l2|l3|associate\s+degree|postgraduate|undergraduate|graduate\s+diploma|major\s+in|minor\s+in|sp[eé]cialisation|sp[eé]cialit[eé]|fili[eè]re)(?=$|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])/i;
+const PDF_ROLE_NOUN_RE = /\b(ing[eé]nieur|engineer|d[eé]veloppeur|d[eé]veloppeuse|developer|programmer|programmeur|architecte|architect|chef(?:fe)?\s+de\s+projet|chef(?:fe)?\s+d['’][eé]quipe|project\s+manager|product\s+manager|product\s+owner|scrum\s+master|responsable|head\s+of|director|directeur|directrice|manager|team\s+lead|tech\s+lead|lead\b|supervisor|superviseur|coordinateur|coordinatrice|coordinator|consultant|consultante|advisor|conseiller|conseill[eè]re|analyste|analyst|scientist|researcher|chercheur|chercheuse|doctorant|stagiaire|intern|internship|trainee|alternant|alternante|apprenti|apprentie|apprentice|charg[eé]e?(?:\s+d['’]|de|\s+des)?|specialist|sp[eé]cialiste|expert|technicien|technicienne|technician|assistant|assistante|officer|executive|associate|representative|agent|contr[oô]leur|contr[oô]leuse|controller|auditeur|auditrice|auditor|comptable|accountant|designer|ux\b|ui\b|devops|sre\b|sysadmin|administrateur|administratrice|administrator|commercial|sales|business\s+developer|account\s+executive|recruteur|recruteuse|recruiter|r[eé]dacteur|r[eé]dactrice|writer|editor|professeur|teacher|lecturer|formateur|formatrice|trainer|m[eé]decin|infirmier|infirmi[eè]re|juriste|avocat|b[eé]n[eé]vole|volunteer|fondateur|fondatrice|founder|co-founder|cofondateur|ceo|cto|cfo|coo|cio|cmo|vp\b|vice\s+president|pr[eé]sident|operator|op[eé]rateur|logisticien|acheteur|buyer|planner|planificateur|tr[eé]sorier|treasurer|trader)\b/i;
+const PDF_ROLE_MODIFIER_RE = /\b(senior|sr\.?|junior|jr\.?|confirm[eé]e?|principal|staff|stage|alternance|cdd|cdi|freelance|ind[eé]pendant|int[eé]rim|full[\s-]?stack|front[\s-]?end|back[\s-]?end|cloud|data|bi\b|qa\b|web|mobile|digital|marketing|rh\b|hr\b|supply\s+chain|logistique|financier|financ[iè]re)\b/i;
+const PDF_ORG_LEGAL_RE = /\b(sasu?|sarl|eurl|sa\b|sci\b|sca\b|gmbh|ag\b|ltd|limited|inc\.?|corp\.?|corporation|llc|llp|plc|b\.?v\.?|n\.?v\.?|srl|spa\b|groupe|group|holding|partners|associ[eé]s|cabinet|agence|agency|studio|labs?|technologies|solutions|consulting|conseil|services|systems|syst[eè]mes|bank|banque|assurances?|mutuelle|h[oô]pital|hospital|clinique|mairie|minist[eè]re|ministry|association|fondation|foundation|ong\b|ngo\b|industries|retail|distribution|telecom|m[eé]dia|startup|enterprise|ventures|invent)\b/i;
+const PDF_KNOWN_LOCATIONS_RE = /(?:^|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])(france|uk|united\s+kingdom|england|usa|united\s+states|canada|belgique|belgium|suisse|switzerland|germany|allemagne|maroc|morocco|tunisie|tunisia|algerie|algeria|espagne|spain|italie|italy|luxembourg|netherlands|pays-bas|portugal|ireland|paris|lyon|marseille|toulouse|nice|nantes|strasbourg|montpellier|bordeaux|lille|rennes|grenoble|v[eé]lizy|la\s+d[eé]fense|london|manchester|dublin|berlin|munich|geneva|gen[eè]ve|zurich|lausanne|brussels|bruxelles|montr[eé]al|toronto|new\s+york|san\s+francisco|casablanca|rabat|agadir|tanger|tunis|madrid|barcelona|amsterdam|remote|t[eé]l[eé]travail|hybride|hybrid|[iî]le-de-france)(?=$|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])/i;
+const PDF_ACTION_VERB_START_RE = /^(d[eé]velopp[eé]|pilot[eé]|g[eé]r[eé]|mis\s+en\s+place|con[çc]u|r[eé]alis[eé]|coordonn[eé]|optimis[eé]|automatis[eé]|analys[eé]|supervis[eé]|encadr[eé]|particip[eé]|contribu[eé]|assur[eé]|suivi|d[eé]ploy[eé]|administr[eé]|cr[eé][eé]|n[eé]goci[eé]|am[eé]lior[eé]|r[eé]duit|augment[eé]|accompagn[eé]|organis[eé]|anim[eé]|accueil(?:li)?|orient[eé]|managed|developed|built|designed|led|coordinated|implemented|automated|analyzed|analysed|created|reduced|increased|improved|delivered|deployed|administered|supervised|monitored|supported|established|spearheaded|architected|engineered|optimized|launched|responsible\s+for|missions?\s*:)\b/i;
+
+function scorePdfLineSemantics(rawText, hints){
+  hints = hints || {};
+  const s = String(rawText||'').trim();
+  const scores = { role:0, organization:0, degree:0, institution:0, location:0, description:0 };
+  if(!s) return scores;
+  const isBullet = /^[•\-\*▪▸◦–—]\s+/.test(s);
+  const wordCount = s.split(/\s+/).filter(Boolean).length;
+  if(isBullet) scores.description += 8;
+  const clean = s.replace(/^[•\-\*▪▸◦–—]\s*/,'').trim();
+  if(PDF_ACTION_VERB_START_RE.test(clean)) scores.description += 6;
+  if(/\d+\s*(%|€|\$|k€|m€|clients|utilisateurs|users|étudiants|projets|applications|serveurs)/i.test(clean)) scores.description += 4;
+  if(clean.length > 95 || (/\.$/.test(clean) && wordCount >= 7)) scores.description += 5;
+
+  if(PDF_INSTITUTION_RE.test(clean)){
+    scores.institution += 7;
+    if(/^(universit[eé]|university|[eé]cole|school|institut|institute)\b/i.test(clean)) scores.institution += 3;
+  }
+  if(PDF_DEGREE_RE.test(clean)){
+    scores.degree += 7;
+    if(/^(master|msc|mba|licence|bachelor|doctorat|phd|dipl[oô]me|bts|dut|but|bac|classe\s+pr[eé]pa)/i.test(clean)) scores.degree += 2;
+  }
+  if(PDF_ROLE_NOUN_RE.test(clean)){
+    scores.role += 7;
+    if(PDF_ROLE_MODIFIER_RE.test(clean)) scores.role += 2;
+  } else if(PDF_ROLE_MODIFIER_RE.test(clean) && wordCount <= 6 && !PDF_ORG_LEGAL_RE.test(clean)){
+    scores.role += 3;
+  }
+  if(PDF_ORG_LEGAL_RE.test(clean)) scores.organization += 6;
+  if(hints.hasTrailingCity) scores.organization += 2;
+
+  const letters = clean.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g,'');
+  if(letters.length>=2 && clean===clean.toUpperCase() && scores.role===0 && scores.degree===0 && scores.description===0 && wordCount<=6){
+    scores.organization += 4;
+    scores.institution += 2;
+  }
+  if(wordCount>=1 && wordCount<=4 && scores.role===0 && scores.degree===0 && scores.description===0 && !/\.$/.test(clean)){
+    const words = clean.split(/\s+/);
+    const capWords = words.filter(w=>/^[A-ZÀ-ÖØ-Þ0-9&']/.test(w)).length;
+    if(capWords >= Math.ceil(words.length * 0.6)){
+      scores.organization += 2.5;
+      scores.institution += 1.5;
+    }
+  }
+  if(/^\d{5}\s+[A-Za-zÀ-ÖØ-öø-ÿ\s-]+$/.test(clean) || /^[A-Za-zÀ-ÖØ-öø-ÿ\s-]+\(\d{2,5}\)$/.test(clean) ||
+    (PDF_KNOWN_LOCATIONS_RE.test(clean) && wordCount<=4 && scores.role===0 && scores.organization===0 && scores.institution===0 && scores.degree===0)){
+    scores.location += 7;
+  } else if(PDF_KNOWN_LOCATIONS_RE.test(clean) && wordCount<=3 && !PDF_ROLE_NOUN_RE.test(clean) && !PDF_ORG_LEGAL_RE.test(clean) && !PDF_INSTITUTION_RE.test(clean)){
+    scores.location += 5;
+  }
+  if(hints.isItalic && scores.description===0){ scores.organization += 0.5; scores.institution += 0.5; }
+  if(hints.isBold && scores.description===0){ scores.role += 0.3; scores.degree += 0.3; }
+  return scores;
+}
+
+function splitPdfOrgAndCitySmart(rawOrg){
+  const s = String(rawOrg||'').trim();
+  if(!s) return { org:'', ville:'' };
+  if(s.indexOf(' | ')>=0){
+    const p = s.split(/\s+\|\s+/).map(x=>x.trim()).filter(Boolean);
+    if(p.length>=2) return { org:p[0], ville:p.slice(1).join(', ') };
+  }
+  if(s.indexOf(',')>=0){
+    const idx = s.lastIndexOf(',');
+    const left = s.slice(0, idx).trim(), right = s.slice(idx+1).trim();
+    const rScore = scorePdfLineSemantics(right);
+    const rWords = right.split(/\s+/).filter(Boolean).length;
+    if(right && (rScore.location > 0 || (rWords <= 2 && rScore.role === 0 && rScore.degree === 0 && !/^(sas|sarl|sa|ltd|inc|llc|gmbh)$/i.test(right)))){
+      return { org:left, ville:right };
+    }
+  }
+  if(/\s+(?:—|-)\s+/.test(s)){
+    const p = s.split(/\s+(?:—|-)\s+/).map(x=>x.trim()).filter(Boolean);
+    if(p.length>=2){
+      const rScore = scorePdfLineSemantics(p[p.length-1]);
+      if(rScore.location>=4 || p[p.length-1].split(/\s+/).length<=2){
+        return { org:p.slice(0,-1).join(' — '), ville:p[p.length-1] };
+      }
+    }
+  }
+  return { org:s, ville:'' };
+}
+
+function splitPdfCompositeHeaderLine(rawText, meta){
+  meta = meta || {};
+  const s = String(rawText||'').trim();
+  if(!s) return [];
+  const prepM = /^(.+?)\s+(?:chez|at|au\s+sein\s+de|@)\s+(.+)$/i.exec(s);
+  if(prepM){
+    const left = prepM[1].trim(), rightRaw = prepM[2].trim();
+    const rSplit = splitPdfOrgAndCitySmart(rightRaw);
+    const isEdu = PDF_INSTITUTION_RE.test(rSplit.org) && PDF_DEGREE_RE.test(left);
+    const out = [
+      { text:left, forcedType:isEdu?'degree':'role', isBold:!!meta.isBold, isItalic:!!meta.isItalic, hasTrailingCity:false },
+      { text:rSplit.org, forcedType:isEdu?'institution':'organization', isBold:!!meta.isBold, isItalic:!!meta.isItalic, hasTrailingCity:!!rSplit.ville }
+    ];
+    if(rSplit.ville) out.push({ text:rSplit.ville, forcedType:'location', isBold:false, isItalic:false, hasTrailingCity:false });
+    return out;
+  }
+  if(/\s+(?:\||—|-)\s+/.test(s)){
+    const parts = s.split(/\s+(?:\||—|-)\s+/).map(p=>p.trim()).filter(Boolean);
+    if(parts.length>=2){
+      const out = [];
+      parts.forEach(p=>{
+        const oc = splitPdfOrgAndCitySmart(p);
+        out.push({ text:oc.org, isBold:!!meta.isBold, isItalic:!!meta.isItalic, hasTrailingCity:!!oc.ville });
+        if(oc.ville) out.push({ text:oc.ville, forcedType:'location', isBold:false, isItalic:false, hasTrailingCity:false });
+      });
+      return out;
+    }
+  }
+  if(s.indexOf(',')>=0){
+    const idx = s.indexOf(',');
+    const left = s.slice(0,idx).trim(), right = s.slice(idx+1).trim();
+    if(left && right){
+      const lScore = scorePdfLineSemantics(left);
+      const rScore = scorePdfLineSemantics(right);
+      const rWords = right.split(/\s+/).filter(Boolean).length;
+      const rightIsLikelyCity = rScore.location>=4 || ((lScore.organization>=3 || lScore.institution>=5) && rWords<=3 && !/\d/.test(right) && rScore.role===0 && rScore.degree===0 && rScore.institution<3 && rScore.organization<3);
+      if(rightIsLikelyCity || rScore.institution>=5 || rScore.organization>=3 || rScore.role>=5 || rScore.degree>=5){
+        const rSplit = splitPdfOrgAndCitySmart(right);
+        const out = [
+          { text:left, isBold:!!meta.isBold, isItalic:!!meta.isItalic, hasTrailingCity:false },
+          { text:rSplit.org, forcedType:(rightIsLikelyCity && !rSplit.ville && rScore.organization<3 && rScore.institution<3)?'location':undefined, isBold:!!meta.isBold, isItalic:!!meta.isItalic, hasTrailingCity:!!rSplit.ville }
+        ];
+        if(rSplit.ville) out.push({ text:rSplit.ville, forcedType:'location', isBold:false, isItalic:false, hasTrailingCity:false });
+        return out;
+      }
+    }
+  }
+  return [{ text:s, isBold:!!meta.isBold, isItalic:!!meta.isItalic, hasTrailingCity:false }];
+}
+
+function buildPdfSectionRows(linesOrRows, defaultSingleAsEnd){
+  const normRows = linesOrRows.map(item=>{
+    if(typeof item === 'string'){
+      const cells = item.indexOf('|')>=0
+        ? item.split('|').map(c=>c.trim()).filter(Boolean).map((c,idx,arr)=>({ text:c, x:idx*120, w:c.length*5, isBold:false, isItalic:false, fontSize:10, isRightAligned:idx===arr.length-1 && arr.length>=2 }))
+        : [{ text:item, x:45, w:item.length*5, isBold:false, isItalic:false, fontSize:10, isRightAligned:false }];
+      return { text:item, page:1, y:0, xMin:45, xMax:45+item.length*5, gapAbove:0, fontSize:10, isBold:false, isItalic:false, cells };
+    }
+    return item;
   });
-  return { lines, tableRows };
+
+  const posGaps = normRows.map(r=>r.gapAbove).filter(g=>g>2 && g<60).sort((a,b)=>a-b);
+  const medianGap = posGaps.length ? posGaps[Math.floor(posGaps.length/2)] : 14;
+  const multiColRows = normRows.filter(r=>r.cells && r.cells.length>=3).length;
+  const isTableSection = multiColRows >= 2;
+
+  const sectionRows = normRows.map(vr=>{
+    const rawText = vr.text.trim();
+    const isBulletPrefix = /^[•\-\*▪▸◦–—]\s+/.test(rawText);
+    const hasRightDateCell = vr.cells && vr.cells.length>=2 && vr.cells[vr.cells.length-1].isRightAligned &&
+      extractPdfDateInfo(vr.cells[vr.cells.length-1].text, { allowLooseSingleDate:true, defaultSingleAsEnd }) !== null;
+
+    let dateInfo = null;
+    if(!isBulletPrefix || hasRightDateCell){
+      if(hasRightDateCell){
+        const lastCell = vr.cells[vr.cells.length-1];
+        const cellDate = extractPdfDateInfo(lastCell.text, { allowLooseSingleDate:true, defaultSingleAsEnd });
+        if(cellDate && !cellDate.rest){
+          const leftJoined = vr.cells.slice(0,-1).map(c=>c.text).join(' | ').trim();
+          dateInfo = Object.assign({}, cellDate, { rest:leftJoined });
+        }
+      }
+      if(!dateInfo){
+        dateInfo = extractPdfDateInfo(rawText, { allowLooseSingleDate:true, defaultSingleAsEnd });
+      }
+    }
+    const textWithoutDate = dateInfo ? dateInfo.rest : rawText;
+    const isBullet = isBulletPrefix && !dateInfo;
+    const semantics = scorePdfLineSemantics(textWithoutDate || rawText, { isBold:vr.isBold, isItalic:vr.isItalic });
+    return { rawText, textWithoutDate, isBullet, isBold:vr.isBold, isItalic:vr.isItalic, fontSize:vr.fontSize, gapAbove:vr.gapAbove, cells:vr.cells||[], dateInfo, semantics };
+  });
+  return { rows:sectionRows, medianGap, isTableSection };
+}
+
+function isPdfEducationDetailRow(text){
+  const s = String(text||'').trim();
+  if(!s) return false;
+  if(/\b(mention\s+\w+|honours|honors|merit|distinction|cum\s+laude|magna\s+cum\s+laude|summa\s+cum\s+laude|gpa\s*[:=]?\s*\d|2:1|1st|first\s+class)\b/i.test(s) && s.length<=55) return true;
+  if(/^(sp[eé]cialisation|sp[eé]cialit[eé]|parcours|option|majeure|major(?:\s+in)?|fili[eè]re)\s*[:\-–]/i.test(s)) return true;
+  return false;
+}
+
+function isPdfHeaderLikeRow(row){
+  if(row.isBullet) return false;
+  if(row.dateInfo) return true;
+  if(isPdfEducationDetailRow(row.rawText)) return false;
+  if(row.semantics.description>=6 && row.semantics.role===0 && row.semantics.degree===0) return false;
+  if(row.isBold || row.semantics.role>=5 || row.semantics.organization>=3 || row.semantics.degree>=5 || row.semantics.institution>=5 || /\s+(?:\||—|-|at|chez|@)\s+/i.test(row.rawText)) return true;
+  return row.rawText.length<=90 && !/\.$/.test(row.rawText);
+}
+
+function segmentPdfRowsIntoBlocks(rows, medianGap){
+  const blocks = [];
+  let cur = [], curHasDate = false, curHasBody = false, curHeaderLines = 0;
+  const startNew = ()=>{
+    if(cur.length) blocks.push(cur);
+    cur = []; curHasDate = false; curHasBody = false; curHeaderLines = 0;
+  };
+  for(let i=0; i<rows.length; i++){
+    const r = rows[i];
+    const next = i+1 < rows.length ? rows[i+1] : null;
+    const next2 = i+2 < rows.length ? rows[i+2] : null;
+    if(!cur.length){
+      cur.push(r);
+      if(r.dateInfo) curHasDate = true;
+      if(r.isBullet || (r.semantics.description>=6 && !r.dateInfo)) curHasBody = true;
+      else if(r.textWithoutDate) curHeaderLines++;
+      continue;
+    }
+    const largeGap = r.gapAbove>0 && medianGap>0 && r.gapAbove>=Math.max(18, medianGap*1.48) && !r.isBullet;
+    const standaloneDate = !!r.dateInfo && !r.textWithoutDate;
+    let shouldSplit = false;
+    if(r.isBullet){
+      shouldSplit = false;
+    } else if(standaloneDate){
+      if(!curHasDate && !curHasBody && curHeaderLines<=2){
+        const gapAfter = next ? next.gapAbove : 0;
+        shouldSplit = (largeGap && gapAfter>0 && gapAfter < r.gapAbove*0.75);
+      } else {
+        shouldSplit = true;
+      }
+    } else if(r.dateInfo){
+      if(!curHasDate && !curHasBody && curHeaderLines===1){
+        const prev = cur[0];
+        const bothComposite = /\s+(?:\||—)\s+/.test(prev.rawText) && /\s+(?:\||—)\s+/.test(r.textWithoutDate);
+        const bothRoles = prev.semantics.role>=6 && r.semantics.role>=6;
+        const bothDegrees = prev.semantics.degree>=6 && r.semantics.degree>=6;
+        shouldSplit = bothComposite || bothRoles || bothDegrees || largeGap;
+      } else if(curHasDate || curHasBody || curHeaderLines>=2){
+        shouldSplit = true;
+      }
+    } else {
+      const headerLike = isPdfHeaderLikeRow(r);
+      if(curHasBody && headerLike){
+        const startsLowercase = /^[a-zà-öø-ÿ]/.test(r.rawText);
+        if(!startsLowercase || largeGap || r.isBold) shouldSplit = true;
+      } else if(largeGap && headerLike && (curHasDate || curHeaderLines>=2)){
+        shouldSplit = true;
+      } else if(!curHasBody && curHasDate && curHeaderLines>=2 && headerLike &&
+        (r.semantics.role>=6 || r.semantics.degree>=6 || r.semantics.institution>=6 || /\s+(?:\||—)\s+/.test(r.rawText) ||
+         (next && next.dateInfo!==null && !next.textWithoutDate) || (next && next2 && next2.dateInfo!==null && !next2.textWithoutDate))){
+        shouldSplit = true;
+      } else if(!curHasBody && !curHasDate && curHeaderLines>=2 && headerLike &&
+        (r.semantics.role>=6 || r.semantics.degree>=6 || r.semantics.institution>=6 ||
+         (next && ((next.dateInfo!==null && !next.textWithoutDate) || next.isBullet)))){
+        shouldSplit = true;
+      }
+    }
+    if(shouldSplit) startNew();
+    cur.push(r);
+    if(r.dateInfo) curHasDate = true;
+    if(r.isBullet || (r.semantics.description>=6 && !r.dateInfo && curHeaderLines>=1)) curHasBody = true;
+    else if(r.textWithoutDate) curHeaderLines++;
+  }
+  if(cur.length) blocks.push(cur);
+  return blocks;
+}
+
+function validateAndFinalizePdfRecord(draft, lang){
+  const f = Object.assign({}, draft.fields);
+  const issues = [], issueMessages = [], fieldConfidence = {};
+  let suggestedSection;
+  const isEn = lang === 'en';
+  const addIssue = (code, frMsg, enMsg)=>{
+    if(issues.indexOf(code)<0){
+      issues.push(code);
+      issueMessages.push(isEn ? enMsg : frMsg);
+    }
+  };
+  if(!f.dateDebut && !f.dateFin && !f.current){
+    fieldConfidence.dates = 'low';
+    addIssue('missing_dates', 'Dates manquantes', 'Missing dates');
+  } else if(draft.dateConfidence==='medium'){
+    fieldConfidence.dates = 'medium';
+    if(f.rawDateText && !/\d{4}/.test(f.dateDebut + f.dateFin)){
+      addIssue('unnormalized_date', 'Date conservée telle quelle : ' + f.rawDateText, 'Preserved raw date: ' + f.rawDateText);
+    } else if(!f.dateFin && !f.current){
+      addIssue('single_date_only', 'Une seule date détectée — vérifiez début/fin', 'Single date detected — verify start/end');
+    }
+  } else {
+    fieldConfidence.dates = 'high';
+  }
+
+  if(draft.detectedSection === 'experiences'){
+    let poste = (f.poste||'').trim(), entreprise = (f.entreprise||'').trim(), description = (f.description||'').trim();
+    if(entreprise){
+      const orgSc = scorePdfLineSemantics(entreprise);
+      if((orgSc.description>=6 && orgSc.organization<4 && orgSc.institution<4) || (/\.$/.test(entreprise) && entreprise.length>65)){
+        description = description ? (entreprise + '\n' + description) : entreprise;
+        entreprise = '';
+        addIssue('description_in_org', 'Une description semblait placée dans Entreprise et a été déplacée', 'A description-like line in Organization was moved to description');
+      }
+    }
+    const pSc = scorePdfLineSemantics(poste), eSc = scorePdfLineSemantics(entreprise);
+    const combInst = pSc.institution + eSc.institution;
+    const combDeg = pSc.degree + eSc.degree;
+    const combRole = pSc.role + eSc.role;
+    const hasAcadRole = /\b(stagiaire|intern|enseignant|professeur|lecturer|chercheur|researcher|doctorant|assistant|charg[eé]\s+d['’]accueil|biblioth[eè]que|tutor|tuteur|moniteur)\b/i.test(poste + ' ' + entreprise);
+
+    if(combInst>=6 && combDeg>=6 && combRole===0 && !hasAcadRole){
+      suggestedSection = 'education';
+      addIssue('possible_institution_in_experience', 'Semble être une formation placée dans Expériences — vérifiez ou déplacez vers Formation', 'Looks like an education entry placed in Experiences — verify or move to Education');
+    } else if(combInst>=6 && !description && !f.dateDebut && !f.dateFin && combRole===0 && !hasAcadRole){
+      suggestedSection = 'education';
+      addIssue('isolated_institution', 'Établissement isolé sans poste, diplôme ni dates', 'Isolated institution without role, degree, or dates');
+    }
+    fieldConfidence.poste = !poste ? 'low' : (draft.ambiguousOrder ? 'medium' : (pSc.role>=5 ? 'high' : 'medium'));
+    fieldConfidence.entreprise = !entreprise ? 'low' : (draft.ambiguousOrder ? 'medium' : ((eSc.organization>=3 || eSc.institution>=5) ? 'high' : 'medium'));
+    if(!poste) addIssue('missing_role', 'Intitulé du poste non détecté', 'Job position not detected');
+    if(!entreprise) addIssue('missing_organization', 'Entreprise non détectée', 'Organization not detected');
+    if(draft.ambiguousOrder && poste && entreprise) addIssue('ambiguous_entity_order', 'Ordre Poste / Entreprise incertain — inversez si besoin', 'Uncertain Position / Organization order — swap if needed');
+    f.poste = poste; f.entreprise = entreprise; f.description = description;
+  } else {
+    let diplome = (f.diplome||'').trim(), etablissement = (f.etablissement||'').trim(), description = (f.description||'').trim();
+    if(etablissement){
+      const instSc = scorePdfLineSemantics(etablissement);
+      if(instSc.description>=6 && instSc.institution<4 && instSc.organization<4){
+        description = description ? (etablissement + '\n' + description) : etablissement;
+        etablissement = '';
+        addIssue('description_in_org', 'Une description semblait placée dans Établissement et a été déplacée', 'A description-like line in Institution was moved to description');
+      }
+    }
+    const dSc = scorePdfLineSemantics(diplome), iSc = scorePdfLineSemantics(etablissement);
+    if(dSc.role>=6 && iSc.organization>=5 && dSc.degree===0 && iSc.institution===0){
+      suggestedSection = 'experiences';
+      addIssue('possible_experience_in_education', 'Semble être une expérience professionnelle placée dans Formation', 'Looks like a work experience placed in Education');
+    }
+    if(iSc.institution>=6 && !diplome && !f.dateDebut && !f.dateFin && !description){
+      addIssue('isolated_institution', 'Établissement isolé sans diplôme, dates ni description', 'Isolated institution without degree, dates, or context');
+    }
+    fieldConfidence.diplome = !diplome ? 'low' : (draft.ambiguousOrder ? 'medium' : (dSc.degree>=5 ? 'high' : 'medium'));
+    fieldConfidence.etablissement = !etablissement ? 'low' : (draft.ambiguousOrder ? 'medium' : ((iSc.institution>=5 || iSc.organization>=3) ? 'high' : 'medium'));
+    if(!diplome) addIssue('missing_degree', 'Diplôme non détecté', 'Degree not detected');
+    if(!etablissement) addIssue('missing_institution', 'Établissement non détecté', 'Institution not detected');
+    if(draft.ambiguousOrder && diplome && etablissement) addIssue('ambiguous_entity_order', 'Ordre Diplôme / Établissement incertain — inversez si besoin', 'Uncertain Degree / Institution order — swap if needed');
+    f.diplome = diplome; f.etablissement = etablissement; f.description = description;
+  }
+
+  return {
+    id: draft.id,
+    detectedSection: draft.detectedSection,
+    targetSection: draft.detectedSection,
+    suggestedSection,
+    fields: f,
+    fieldConfidence,
+    issues,
+    issueMessages,
+    canSwapPrimaryFields: draft.detectedSection==='experiences' ? !!(f.poste || f.entreprise) : !!(f.diplome || f.etablissement),
+    sourceText: draft.sourceText
+  };
+}
+
+function resolvePdfPrimaryPair(candidates, mode){
+  let ville = '', specialisation = '', mention = '';
+  const extraDescription = [], remaining = [];
+  for(let ci=0; ci<candidates.length; ci++){
+    const c = candidates[ci];
+    const txt = c.text.trim();
+    if(!txt) continue;
+    if(c.forcedType==='location'){ if(!ville) ville = txt; continue; }
+    if(mode==='education' && !mention && /\b(mention\s+\w+|honours|honors|merit|distinction|cum\s+laude|magna\s+cum\s+laude|summa\s+cum\s+laude|gpa\s*[:=]?\s*\d|2:1|1st|first\s+class)\b/i.test(txt) && txt.length<=50){
+      mention = txt; continue;
+    }
+    if(mode==='education' && !specialisation && /^(sp[eé]cialisation|sp[eé]cialit[eé]|parcours|option|majeure|major(?:\s+in)?|fili[eè]re)\s*[:\-–]?\s*/i.test(txt) && txt.length<=85){
+      specialisation = txt.replace(/^(sp[eé]cialisation|sp[eé]cialit[eé]|parcours|option|majeure|major(?:\s+in)?|fili[eè]re)\s*[:\-–]?\s*/i,'').trim() || txt;
+      continue;
+    }
+    const sc = scorePdfLineSemantics(txt, { isBold:c.isBold, isItalic:c.isItalic, hasTrailingCity:c.hasTrailingCity });
+    if(sc.location>=6 && sc.role===0 && sc.organization<3 && sc.degree===0 && sc.institution<3 && !ville){
+      ville = txt; continue;
+    }
+    if(sc.description>=6 && sc.role===0 && sc.organization===0 && sc.degree===0 && sc.institution===0){
+      extraDescription.push(txt); continue;
+    }
+    remaining.push(c);
+  }
+  if(remaining.length===0){
+    return { primary:'', secondary:'', ville, specialisation, mention, extraDescription, ambiguousOrder:false };
+  }
+  if(remaining.length===1){
+    const only = remaining[0];
+    const sc = scorePdfLineSemantics(only.text, { isBold:only.isBold, isItalic:only.isItalic, hasTrailingCity:only.hasTrailingCity });
+    if(mode==='experiences'){
+      if(only.forcedType==='organization' || (sc.organization > sc.role + 2 && sc.role===0)){
+        return { primary:'', secondary:only.text, ville, specialisation, mention, extraDescription, ambiguousOrder:false };
+      }
+      return { primary:only.text, secondary:'', ville, specialisation, mention, extraDescription, ambiguousOrder:false };
+    } else {
+      if(only.forcedType==='institution' || (sc.institution > sc.degree + 2 && sc.degree===0)){
+        return { primary:'', secondary:only.text, ville, specialisation, mention, extraDescription, ambiguousOrder:false };
+      }
+      return { primary:only.text, secondary:'', ville, specialisation, mention, extraDescription, ambiguousOrder:false };
+    }
+  }
+
+  const scoreForPrimary = (c)=>{
+    if(mode==='experiences'){
+      if(c.forcedType==='role') return 50;
+      if(c.forcedType==='organization') return -50;
+      const sc = scorePdfLineSemantics(c.text, { isBold:c.isBold, isItalic:c.isItalic, hasTrailingCity:c.hasTrailingCity });
+      return sc.role - sc.organization;
+    } else {
+      if(c.forcedType==='degree') return 50;
+      if(c.forcedType==='institution') return -50;
+      const sc = scorePdfLineSemantics(c.text, { isBold:c.isBold, isItalic:c.isItalic, hasTrailingCity:c.hasTrailingCity });
+      return sc.degree - sc.institution;
+    }
+  };
+  const scoreForSecondary = (c)=>{
+    if(mode==='experiences'){
+      if(c.forcedType==='organization') return 50;
+      if(c.forcedType==='role') return -50;
+      const sc = scorePdfLineSemantics(c.text, { isBold:c.isBold, isItalic:c.isItalic, hasTrailingCity:c.hasTrailingCity });
+      return sc.organization - sc.role;
+    } else {
+      if(c.forcedType==='institution') return 50;
+      if(c.forcedType==='degree') return -50;
+      const sc = scorePdfLineSemantics(c.text, { isBold:c.isBold, isItalic:c.isItalic, hasTrailingCity:c.hasTrailingCity });
+      return sc.institution - sc.degree;
+    }
+  };
+
+  let bestI = 0, bestJ = 1;
+  let bestPairScore = scoreForPrimary(remaining[0]) + scoreForSecondary(remaining[1]);
+  for(let i=0; i<remaining.length; i++){
+    for(let j=0; j<remaining.length; j++){
+      if(i===j) continue;
+      const sc = scoreForPrimary(remaining[i]) + scoreForSecondary(remaining[j]);
+      if(sc > bestPairScore + 0.5){
+        bestPairScore = sc;
+        bestI = i;
+        bestJ = j;
+      }
+    }
+  }
+  const primaryCand = remaining[bestI], secondaryCand = remaining[bestJ];
+  remaining.forEach((rc, idx)=>{
+    if(idx===bestI || idx===bestJ) return;
+    if(mode==='education' && !specialisation && rc.text.length<=75 && scorePdfLineSemantics(rc.text).description<5){
+      specialisation = rc.text;
+    } else if(!ville && scorePdfLineSemantics(rc.text).location>=4){
+      ville = rc.text;
+    } else {
+      extraDescription.push(rc.text);
+    }
+  });
+  const primary = primaryCand.text, secondary = secondaryCand.text;
+  let ambiguousOrder = false;
+  const altSwapScore = scoreForPrimary(secondaryCand) + scoreForSecondary(primaryCand);
+  if(Math.abs(bestPairScore - altSwapScore) <= 1.5){
+    const aSc = scorePdfLineSemantics(primary), bSc = scorePdfLineSemantics(secondary);
+    const hasClear = mode==='experiences'
+      ? (aSc.role>=5 || bSc.role>=5 || aSc.organization>=5 || bSc.organization>=5)
+      : (aSc.degree>=5 || bSc.degree>=5 || aSc.institution>=5 || bSc.institution>=5);
+    if(!hasClear) ambiguousOrder = true;
+  }
+  return { primary, secondary, ville, specialisation, mention, extraDescription, ambiguousOrder };
+}
+
+function parsePdfTableSection(rows, kind, lang){
+  const records = [];
+  if(!rows.length) return records;
+  let colMap = null, startIdx = 0;
+  const firstCells = rows[0].cells.map(c=>c.text.trim());
+  if(firstCells.length>=2){
+    const mapped = firstCells.map(h=>{
+      const n = normPdfHeading(h);
+      if(/^(poste|role|position|title|fonction|intitule)/.test(n)) return 'role';
+      if(/^(entreprise|company|employeur|employer|organisation|organization|societe)/.test(n)) return 'org';
+      if(/^(diplome|degree|formation|program)/.test(n)) return 'degree';
+      if(/^(etablissement|institution|ecole|universite|school|university)/.test(n)) return 'institution';
+      if(/^(dates?|periode|period|annee|year|duration)/.test(n)) return 'dates';
+      if(/^(ville|lieu|location|city|pays|country)/.test(n)) return 'location';
+      if(/^(mention|honors|honours|grade|distinction)/.test(n)) return 'mention';
+      if(/^(missions?|description|details?|taches|tasks|responsibilities)/.test(n)) return 'description';
+      return 'unknown';
+    });
+    if(mapped.filter(m=>m!=='unknown').length>=2 && firstCells.every(c=>!extractPdfDateInfo(c))){
+      colMap = mapped; startIdx = 1;
+    }
+  }
+  for(let i=startIdx; i<rows.length; i++){
+    const row = rows[i];
+    if(row.cells.length<2) continue;
+    let poste='', entreprise='', diplome='', etablissement='', ville='', dateDebut='', dateFin='', current=false, rawDateText='', mention='';
+    const descParts = [];
+    if(colMap){
+      row.cells.forEach((cell, cIdx)=>{
+        const val = cell.text.trim(); if(!val) return;
+        const ct = colMap[cIdx] || 'unknown';
+        if(ct==='dates'){
+          const di = extractPdfDateInfo(val, { allowLooseSingleDate:true, defaultSingleAsEnd:kind==='education' });
+          if(di){ dateDebut=di.dateDebut; dateFin=di.dateFin; current=di.current; rawDateText=di.rawDateText; }
+          else { rawDateText=val; dateDebut=val; }
+        } else if(ct==='role') poste = val;
+        else if(ct==='org'){ const oc=splitPdfOrgAndCitySmart(val); entreprise=oc.org; if(oc.ville && !ville) ville=oc.ville; }
+        else if(ct==='degree') diplome = val;
+        else if(ct==='institution'){ const oc=splitPdfOrgAndCitySmart(val); etablissement=oc.org; if(oc.ville && !ville) ville=oc.ville; }
+        else if(ct==='location') ville = val;
+        else if(ct==='mention') mention = val;
+        else if(ct==='description') descParts.push(val);
+        else { if(kind==='experiences') descParts.push(val); else if(!mention && val.length<=45) mention=val; else descParts.push(val); }
+      });
+    } else {
+      const nonDateCells = [];
+      row.cells.forEach(cell=>{
+        const val = cell.text.trim(); if(!val) return;
+        const di = extractPdfDateInfo(val, { allowLooseSingleDate:true, defaultSingleAsEnd:kind==='education' });
+        if(di && !dateDebut && !dateFin){
+          dateDebut=di.dateDebut; dateFin=di.dateFin; current=di.current; rawDateText=di.rawDateText;
+          if(di.rest) nonDateCells.push(di.rest);
+        } else nonDateCells.push(val);
+      });
+      if(kind==='experiences'){
+        const roleCands = [];
+        nonDateCells.forEach(c=>{
+          const sc = scorePdfLineSemantics(c);
+          if(sc.description>=6 && sc.role===0 && sc.organization===0) descParts.push(c);
+          else if(sc.location>=6 && !ville) ville = c;
+          else roleCands.push({ text:c, score:sc.role - sc.organization });
+        });
+        if(roleCands.length>=2){
+          let bestIdx = 0;
+          roleCands.forEach((rc, idx)=>{ if(rc.score > roleCands[bestIdx].score) bestIdx = idx; });
+          poste = roleCands[bestIdx].text;
+          const rem = nonDateCells.filter(x=>x!==poste && x!==ville && descParts.indexOf(x)<0);
+          if(rem.length){
+            const oc = splitPdfOrgAndCitySmart(rem[0]);
+            entreprise = oc.org; if(oc.ville && !ville) ville = oc.ville;
+            if(rem.length>1) rem.slice(1).forEach(x=>descParts.push(x));
+          }
+        } else if(nonDateCells.length===1) poste = nonDateCells[0];
+      } else {
+        const degCands = [];
+        nonDateCells.forEach(c=>{
+          const sc = scorePdfLineSemantics(c);
+          if(sc.location>=6 && !ville) ville = c;
+          else if(/\b(mention\s+\w+|honours|honors|merit|distinction|cum\s+laude|gpa|2:1|1st)\b/i.test(c) && !mention) mention = c;
+          else degCands.push({ text:c, score:sc.degree - sc.institution });
+        });
+        if(degCands.length>=2){
+          let bestIdx = 0;
+          degCands.forEach((dc, idx)=>{ if(dc.score > degCands[bestIdx].score) bestIdx = idx; });
+          diplome = degCands[bestIdx].text;
+          const rem = nonDateCells.filter(x=>x!==diplome && x!==ville && x!==mention);
+          if(rem.length){
+            const oc = splitPdfOrgAndCitySmart(rem[0]);
+            etablissement = oc.org; if(oc.ville && !ville) ville = oc.ville;
+            if(rem.length>1) rem.slice(1).forEach(x=>descParts.push(x));
+          }
+        } else if(nonDateCells.length===1) diplome = nonDateCells[0];
+      }
+    }
+    records.push(validateAndFinalizePdfRecord({
+      id: kind + '_' + (records.length + 1),
+      detectedSection: kind,
+      fields: kind==='experiences'
+        ? { poste, entreprise, ville, dateDebut, dateFin, current, description:descParts.join('\n'), rawDateText }
+        : { diplome, etablissement, specialisation:'', mention, ville, dateDebut, dateFin, current:false, description:descParts.join('\n'), rawDateText },
+      sourceText: row.rawText,
+      dateConfidence: rawDateText ? 'high' : 'low',
+      ambiguousOrder: false
+    }, lang));
+  }
+  return records;
+}
+
+function parsePdfExperiencesWithValidation(linesOrRows, lang){
+  const built = buildPdfSectionRows(linesOrRows, false);
+  if(built.isTableSection) return parsePdfTableSection(built.rows, 'experiences', lang);
+  const blocks = segmentPdfRowsIntoBlocks(built.rows, built.medianGap);
+  const records = [];
+  blocks.forEach(block=>{
+    let dateDebut='', dateFin='', current=false, rawDateText='', dateConfidence='low', enteredBody=false;
+    const headerCandidates = [], descLines = [];
+    block.forEach(r=>{
+      if(r.dateInfo && !enteredBody && !dateDebut && !dateFin){
+        dateDebut=r.dateInfo.dateDebut; dateFin=r.dateInfo.dateFin; current=r.dateInfo.current;
+        rawDateText=r.dateInfo.rawDateText; dateConfidence=r.dateInfo.confidence;
+      }
+      const contentText = r.dateInfo ? r.textWithoutDate : r.rawText;
+      if(!contentText) return;
+      if(r.isBullet || enteredBody || (headerCandidates.length>=2 && r.semantics.description>=4) || (headerCandidates.length>=1 && r.semantics.description>=6 && r.semantics.role===0 && r.semantics.organization===0)){
+        enteredBody = true;
+        descLines.push(contentText.replace(/^[•\*▪▸◦]\s*/,'').trim());
+        return;
+      }
+      splitPdfCompositeHeaderLine(contentText, { isBold:r.isBold, isItalic:r.isItalic }).forEach(pt=>headerCandidates.push(pt));
+    });
+    const resolved = resolvePdfPrimaryPair(headerCandidates, 'experiences');
+    const allDesc = resolved.extraDescription.concat(descLines).filter(Boolean).join('\n');
+    records.push(validateAndFinalizePdfRecord({
+      id: 'exp_' + (records.length + 1),
+      detectedSection: 'experiences',
+      fields: { poste:resolved.primary, entreprise:resolved.secondary, ville:resolved.ville, dateDebut, dateFin, current, description:allDesc, rawDateText },
+      sourceText: block.map(b=>b.rawText).join('\n'),
+      dateConfidence,
+      ambiguousOrder: resolved.ambiguousOrder
+    }, lang));
+  });
+  return records;
+}
+
+function parsePdfEducationWithValidation(linesOrRows, lang){
+  const built = buildPdfSectionRows(linesOrRows, true);
+  if(built.isTableSection) return parsePdfTableSection(built.rows, 'education', lang);
+  const blocks = segmentPdfRowsIntoBlocks(built.rows, built.medianGap);
+  const records = [];
+  blocks.forEach(block=>{
+    let dateDebut='', dateFin='', current=false, rawDateText='', dateConfidence='low', enteredBody=false;
+    const headerCandidates = [], descLines = [];
+    block.forEach(r=>{
+      if(r.dateInfo && !enteredBody && !dateDebut && !dateFin){
+        dateDebut=r.dateInfo.dateDebut; dateFin=r.dateInfo.dateFin; current=r.dateInfo.current;
+        rawDateText=r.dateInfo.rawDateText; dateConfidence=r.dateInfo.confidence;
+      }
+      const contentText = r.dateInfo ? r.textWithoutDate : r.rawText;
+      if(!contentText) return;
+      if(r.isBullet || enteredBody ||
+        (headerCandidates.length>=2 && r.semantics.description>=4 && r.semantics.degree===0 && r.semantics.institution===0) ||
+        (headerCandidates.length>=1 && r.semantics.description>=6 && r.semantics.degree===0 && r.semantics.institution===0)){
+        enteredBody = true;
+        descLines.push(contentText.replace(/^[•\*▪▸◦]\s*/,'').trim());
+        return;
+      }
+      splitPdfCompositeHeaderLine(contentText, { isBold:r.isBold, isItalic:r.isItalic }).forEach(pt=>headerCandidates.push(pt));
+    });
+    const resolved = resolvePdfPrimaryPair(headerCandidates, 'education');
+    const allDesc = resolved.extraDescription.concat(descLines).filter(Boolean).join('\n');
+    records.push(validateAndFinalizePdfRecord({
+      id: 'edu_' + (records.length + 1),
+      detectedSection: 'education',
+      fields: { diplome:resolved.primary, etablissement:resolved.secondary, specialisation:resolved.specialisation, mention:resolved.mention, ville:resolved.ville, dateDebut, dateFin, current, description:allDesc, rawDateText },
+      sourceText: block.map(b=>b.rawText).join('\n'),
+      dateConfidence,
+      ambiguousOrder: resolved.ambiguousOrder
+    }, lang));
+  });
+  return records;
 }
 
 const PDF_KNOWN_TOOLS = [
@@ -7786,97 +8848,15 @@ const PDF_KNOWN_QUALITIES = [
   'time management','analytical thinking','creativity','proactivity','reliability'
 ];
 
-function normPdfHeading(s){
-  return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
-    .replace(/^[\d]+[\.\)\-\s]+/,'').replace(/[^a-z0-9\s&\/']/g,' ').replace(/\s+/g,' ').trim();
-}
-
-function classifyPdfHeading(line){
-  const trimmed = String(line||'').trim();
-  if(!trimmed || trimmed.length > 68) return {type:null, rawTitle:''};
-  if(/^[•\-\*–—]/.test(trimmed) || /@/.test(trimmed) || /\b(19|20)\d{2}\b/.test(trimmed)) return {type:null, rawTitle:''};
-  if(trimmed.indexOf('|')>=0){
-    const nonEmptyCols = trimmed.split('|').map(s=>s.trim()).filter(Boolean);
-    if(nonEmptyCols.length>=2) return {type:null, rawTitle:''};
-  }
-  const clean = normPdfHeading(trimmed.replace(/:$/,''));
-  if(!clean || clean.length < 3) return {type:null, rawTitle:''};
-
-  // Strict whitelist of standard French & English CV section headings
-  const exactMap = {
-    'profil':'summary','profil professionnel':'summary','resume':'summary','resume professionnel':'summary',
-    'a propos':'summary','a propos de moi':'summary','objectif':'summary','objectif professionnel':'summary',
-    'synthese':'summary','profile':'summary','professional profile':'summary','summary':'summary',
-    'professional summary':'summary','executive summary':'summary','about me':'summary','objective':'summary',
-    'experience':'experiences','experiences':'experiences','experience professionnelle':'experiences',
-    'experiences professionnelles':'experiences','parcours professionnel':'experiences','emplois et stages':'experiences',
-    'stages':'experiences','work experience':'experiences','professional experience':'experiences',
-    'employment history':'experiences','career history':'experiences','work history':'experiences',
-    'formation':'education','formations':'education','education':'education','education & formation':'education',
-    'education and training':'education','diplomes':'education','diplomes et formations':'education',
-    'etudes':'education','scolarite':'education','parcours academique':'education','academic background':'education','qualifications':'education',
-    'competences':'skills','competences cles':'skills','competences techniques':'skills',
-    'competences professionnelles':'skills','competences techniques et fonctionnelles':'skills',
-    'savoir faire':'skills','skills':'skills','technical skills':'skills','hard skills':'skills',
-    'core competencies':'skills','key skills':'skills','expertise':'skills',
-    'outils':'tools','logiciels':'tools','outils & logiciels':'tools','outils et logiciels':'tools',
-    'outils informatiques':'tools','stack technique':'tools','technologies':'tools','tools':'tools',
-    'tools & software':'tools','software':'tools',
-    'qualites':'qualities','qualites personnelles':'qualities','atouts':'qualities','savoir etre':'qualities',
-    'soft skills':'qualities','strengths':'qualities',
-    'langues':'languages','competences linguistiques':'languages','languages':'languages',
-    'certifications':'certifications','certification':'certifications','certificats':'certifications',
-    'certifications & formations':'certifications','formations & certifications':'certifications',
-    'licenses & certifications':'certifications','certifications and licenses':'certifications',
-    'projets':'projects','projets academiques':'projects','projets personnels':'projects','projets & realisations':'projects',
-    'realisations':'projects','projects':'projects','key projects':'projects','academic projects':'projects','personal projects':'projects',
-    'activites':'activities','activites & engagement associatif':'activities','activites / engagement associatif':'activities',
-    'engagement associatif':'activities','benevolat':'activities','vie associative':'activities','activities':'activities',
-    'activities / volunteering':'activities','volunteering':'activities','volunteer experience':'activities','extracurricular activities':'activities',
-    "centres d'interet":'interests','centres d interet':'interests',"centres d'interets":'interests','centres d interets':'interests',
-    'interets':'interests','loisirs':'interests','hobbies':'interests','interests':'interests','hobbies & interests':'interests'
-  };
-  if(exactMap[clean]) return {type:exactMap[clean], rawTitle:trimmed.replace(/:$/,'').trim()};
-
-  // Explicit custom section whitelist only (never classify arbitrary ALL-CAPS or short lines as sections)
-  const customPatterns = [
-    'publications','publications & conferences','conferences','distinctions','prix','prix & distinctions',
-    'recompenses','brevets','references','awards','honors','honours','honors & awards','patents',
-    'publications and conferences','research','recherche','enseignements','teaching','affiliations'
-  ];
-  if(customPatterns.indexOf(clean)>=0){
-    return {type:'custom', rawTitle:trimmed.replace(/^[\d]+[\.\)\-\s]+/,'').replace(/:$/,'').trim()};
-  }
-  return {type:null, rawTitle:''};
-}
-
-const PDF_DATE_TOK = '(?:(?:0?[1-9]|1[0-2])\\/(?:19|20)\\d{2}|(?:janv(?:ier)?|f[eé]vr(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|ao[uû]t|sept(?:embre)?|oct(?:obre)?|nov(?:embre)?|d[eé]c(?:embre)?|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?\\s+(?:19|20)\\d{2}|(?:19|20)\\d{2})';
-const PDF_CUR_TOK = "(?:pr[eé]sent|aujourd'hui|actuel(?:lement)?|en cours|current|present|now|ongoing)";
-const PDF_DATE_RANGE_RE = new RegExp('('+PDF_DATE_TOK+')\\s*(?:[-–—]|\\b(?:au|[aà]|to|until)\\b)\\s*('+PDF_DATE_TOK+'|'+PDF_CUR_TOK+')','i');
-const PDF_SINGLE_DATE_RE = new RegExp('^('+PDF_DATE_TOK+')$','i');
-
-function extractPdfDateRange(line){
-  const m = PDF_DATE_RANGE_RE.exec(line);
-  if(!m) return null;
-  const d1 = m[1].trim(), d2 = m[2].trim();
-  const isCur = new RegExp('^'+PDF_CUR_TOK+'$','i').test(d2);
-  const rest = (line.slice(0, m.index) + ' ' + line.slice(m.index + m[0].length))
-    .replace(/\(\s*\)|\[\s*\]/g,'')
-    .replace(/\s*\|\s*\|\s*/g,' | ')
-    .replace(/\s*[|—–·•]\s*$/,'').replace(/^\s*[|—–·•]\s*/,'')
-    .replace(/\s+/g,' ').trim();
-  return { dateDebut:d1, dateFin:isCur?'':d2, current:isCur, rest };
-}
-
 function mapPdfLanguageLevel(text){
   const s = String(text||'').trim();
   const low = s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   let niveau = 'B2';
-  if(/\b(langue maternelle|maternelle|natif|native|mother tongue)\b/.test(low)) niveau = 'Langue maternelle';
+  if(/\b(langue maternelle|maternelle|natif|native|mother tongue|bilingual native)\b/.test(low)) niveau = 'Langue maternelle';
   else if(/\bc2\b/.test(low) || /\b(bilingue|bilingual|mastery)\b/.test(low)) niveau = 'C2';
   else if(/\bc1\b/.test(low) || /\b(courant|fluent|avance|advanced|professionnel complet|full professional)\b/.test(low)) niveau = 'C1';
   else if(/\bb2\b/.test(low) || /\b(intermediaire avance|upper intermediate|operationnel|professionnel|working proficiency)\b/.test(low)) niveau = 'B2';
-  else if(/\bb1\b/.test(low) || /\b(intermediaire|intermediate|usuel)\b/.test(low)) niveau = 'B1';
+  else if(/\bb1\b/.test(low) || /\b(intermediaire|intermediate|threshold|usuel)\b/.test(low)) niveau = 'B1';
   else if(/\ba2\b/.test(low) || /\b(elementaire|elementary|pre-intermediate|scolaire)\b/.test(low)) niveau = 'A2';
   else if(/\ba1\b/.test(low) || /\b(debutant|beginner|notions|basic)\b/.test(low)) niveau = 'A1';
 
@@ -7896,9 +8876,22 @@ function mapPdfLanguageLevel(text){
 function parseExtractedCvText(rawText, opts){
   opts = opts || {};
   const pageCount = opts.pageCount || 1;
-  const normalizedText = String(rawText||'').replace(/\r\n/g,'\n').replace(/\r/g,'\n').replace(/\u00A0/g,' ');
+  const uiLang = opts.uiLang || (LANG==='en' ? 'en' : 'fr');
+  let visualRows = opts.rows || null;
+  let detectedLayout = opts.detectedLayout || null;
+  let effectiveRawText = String(rawText || '');
+
+  if((!visualRows || !visualRows.length) && opts.items && opts.items.length > 0){
+    const rec = reconstructReadingOrderFromItems(opts.items, opts.pageWidth || 595.28);
+    visualRows = rec.rows;
+    if(!detectedLayout) detectedLayout = rec.detectedLayout;
+    if(!effectiveRawText.trim()) effectiveRawText = rec.text;
+  }
+
+  const normalizedText = effectiveRawText.replace(/\r\n/g,'\n').replace(/\r/g,'\n').replace(/\u00A0/g,' ');
   const nonSpaceChars = normalizedText.replace(/\s+/g,'').length;
   const outCv = emptyCv(cv.meta.theme);
+  outCv.meta.cvLang = uiLang === 'en' ? 'en' : 'fr';
 
   if(nonSpaceChars < 20){
     return {
@@ -7911,7 +8904,11 @@ function parseExtractedCvText(rawText, opts){
       overallConfidence: 'low',
       fieldConfidences: {},
       uncertainFields: [],
-      rawText: normalizedText
+      warnings: [t("Ce PDF ne contient aucun texte sélectionnable. Pour éviter d'importer un CV vide, vous pouvez lancer la reconnaissance optique de caractères (OCR) locale ou choisir un autre fichier PDF contenant du texte.")],
+      rawText: normalizedText,
+      records: [],
+      experienceMeta: [],
+      educationMeta: []
     };
   }
 
@@ -7922,25 +8919,50 @@ function parseExtractedCvText(rawText, opts){
     + (/\b(stage|alternance|universit[eé]|dipl[oô]me|responsable|gestion)\b/i.test(lowerAll)?2:0);
   outCv.meta.cvLang = enScore > frScore ? 'en' : 'fr';
 
-  const rawLines = normalizedText.split('\n').map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean);
-  const fieldConfidences = {};
-  const uncertainFields = [];
-
-  // All lines appearing before the first recognized whitelisted section heading stay in the Header block
-  const blocks = [{type:'header', title:'Header', lines:[]}];
-  let seenFirstSection = false;
-  for(let i=0;i<rawLines.length;i++){
-    const line = rawLines[i];
-    const h = classifyPdfHeading(line);
-    if(h.type && (seenFirstSection || h.type!=='custom')){
-      seenFirstSection = true;
-      blocks.push({type:h.type, title:h.rawTitle, lines:[]});
-    } else {
-      blocks[blocks.length-1].lines.push(line);
-    }
+  let sourceRows;
+  if(visualRows && visualRows.length > 0){
+    sourceRows = visualRows;
+  } else {
+    const rawSplit = normalizedText.split('\n');
+    sourceRows = [];
+    let pendingBlankGap = 0;
+    rawSplit.forEach(ln=>{
+      const cleaned = ln.replace(/\s+/g,' ').trim();
+      if(!cleaned){ pendingBlankGap += 12; return; }
+      const gapAbove = sourceRows.length===0 ? 0 : (12 + pendingBlankGap);
+      pendingBlankGap = 0;
+      const cells = cleaned.indexOf('|')>=0
+        ? cleaned.split('|').map(c=>c.trim()).filter(Boolean).map((c,idx,arr)=>({ text:c, x:idx*120, w:c.length*5, isBold:false, isItalic:false, fontSize:10, isRightAligned:idx===arr.length-1 && arr.length>=2 }))
+        : [{ text:cleaned, x:45, w:cleaned.length*5, isBold:false, isItalic:false, fontSize:10, isRightAligned:false }];
+      sourceRows.push({ text:cleaned, page:1, y:0, xMin:45, xMax:45+cleaned.length*5, gapAbove, fontSize:10, isBold:false, isItalic:false, cells });
+    });
   }
 
-  const headerLines = blocks[0].lines;
+  const fieldConfidences = {};
+  const uncertainFields = [];
+  const warnings = [];
+
+  const blocks = [{ type:'header', title:'Header', rows:[] }];
+  let seenFirstSection = false, inContactSubsection = false;
+  sourceRows.forEach(row=>{
+    const line = typeof row === 'string' ? row : row.text;
+    const h = classifyPdfHeading(line);
+    if(h.type === 'contact'){
+      inContactSubsection = true;
+      return;
+    }
+    if(h.type && (seenFirstSection || h.type!=='custom')){
+      seenFirstSection = true;
+      inContactSubsection = false;
+      blocks.push({ type:h.type, title:h.rawTitle, rows:[] });
+    } else if(inContactSubsection){
+      if(typeof row !== 'string') blocks[0].rows.push(row);
+    } else {
+      if(typeof row !== 'string') blocks[blocks.length-1].rows.push(row);
+    }
+  });
+
+  const headerLines = blocks[0].rows.map(r=>r.text);
   const headerJoined = headerLines.join('\n');
   const searchPool = headerJoined + '\n' + normalizedText;
 
@@ -7972,13 +8994,13 @@ function parseExtractedCvText(rawText, opts){
   }
 
   // LinkedIn, GitHub, Portfolio, Permis, Mobilité
-  const liMatch = /(?:https?:\/\/)?(?:www\.)?linkedin\.com\/(?:in|pub)\/[A-Za-z0-9_-]+\/?/i.exec(searchPool);
+  const liMatch = /(?:https?:\/\/)?(?:www\.)?linkedin\.com\/(?:in|pub)\/[A-Za-z0-9_.-]+\/?/i.exec(searchPool);
   if(liMatch){
     outCv.personal.linkedin = liMatch[0].replace(/^https?:\/\/(www\.)?/i,'');
     outCv.optionalEnabled.linkedin = true;
     fieldConfidences['personal.linkedin'] = 'high';
   }
-  const ghMatch = /(?:https?:\/\/)?(?:www\.)?github\.com\/[A-Za-z0-9_-]+\/?/i.exec(searchPool);
+  const ghMatch = /(?:https?:\/\/)?(?:www\.)?github\.com\/[A-Za-z0-9_.-]+\/?/i.exec(searchPool);
   if(ghMatch){
     outCv.personal.github = ghMatch[0].replace(/^https?:\/\/(www\.)?/i,'');
     outCv.optionalEnabled.github = true;
@@ -8000,16 +9022,18 @@ function parseExtractedCvText(rawText, opts){
   const mobMatch = /\b(Mobilit[eé]\s+[^•|,\n]+|Willing to relocate[^•|,\n]*)\b/i.exec(headerJoined);
   if(mobMatch){ outCv.personal.mobilite = mobMatch[1].trim(); outCv.optionalEnabled.mobilite = true; }
 
+  const stripContactLabel = (s)=>String(s||'').replace(/^(?:email|e-mail|mail|t[eé]l[eé]phone|t[eé]l|phone|mobile|adresse|address|ville|location|localisation|linkedin|github|portfolio)\s*[:]\s*/i,'').trim();
   const remHeader = [];
   const pushCleanHdr = rawSeg=>{
-    const cleaned = String(rawSeg||'').replace(/^(curriculum\s+vitae|cv)\s*[:\-–—]?\s*/i,'').trim();
+    const cleaned = stripContactLabel(String(rawSeg||'').replace(/^(curriculum\s+vitae|cv)\s*[:\-–—]?\s*/i,'').trim());
     if(cleaned) remHeader.push(cleaned);
   };
   headerLines.forEach(hLine=>{
     const segments = hLine.split(/\s*[•·|]\s*|\s+—\s+/).map(s=>s.trim()).filter(Boolean);
     const nonContactSegments = [];
     let hadContactToken = false;
-    segments.forEach(s=>{
+    segments.forEach(seg=>{
+      const s = stripContactLabel(seg);
       const isEmail = s.indexOf('@')>=0 || (outCv.personal.email && s.toLowerCase().indexOf(outCv.personal.email)>=0);
       const isPhone = !!(outCv.personal.telephone && s.indexOf(outCv.personal.telephone)>=0);
       const isLink = /linkedin\.com|github\.com/i.test(s) || !!(outCv.personal.portfolio && s.indexOf(outCv.personal.portfolio)>=0);
@@ -8018,7 +9042,7 @@ function parseExtractedCvText(rawText, opts){
         hadContactToken = true;
         return;
       }
-      nonContactSegments.push(s);
+      if(s) nonContactSegments.push(s);
     });
     if(hadContactToken){
       nonContactSegments.forEach(s=>{
@@ -8054,7 +9078,8 @@ function parseExtractedCvText(rawText, opts){
     } else if(tokens.length===1 && !/\d/.test(firstLine)){
       const secondLine = remHeader.length > 1 ? remHeader[1].trim() : '';
       const secondTokens = secondLine.split(/\s+/).filter(Boolean);
-      if(secondLine && secondTokens.length>=1 && secondTokens.length<=2 && !/\d|,/.test(secondLine) && secondLine.length<=35 && !PDF_ROLE_OR_DEGREE_START_RE.test(secondLine)){
+      const secondSc = scorePdfLineSemantics(secondLine);
+      if(secondLine && secondTokens.length>=1 && secondTokens.length<=2 && !/\d|,/.test(secondLine) && secondLine.length<=35 && secondSc.role===0 && secondSc.degree===0){
         outCv.personal.prenom = tokens[0];
         outCv.personal.nom = secondLine;
         fieldConfidences['personal.nom'] = 'high';
@@ -8070,15 +9095,16 @@ function parseExtractedCvText(rawText, opts){
     for(let idx=hdrStartIdx; idx<remHeader.length; idx++){
       const cand = remHeader[idx].trim();
       if(!cand) continue;
-      if(!outCv.personal.ville && (/^\d{5}\s+[A-Za-zÀ-ÖØ-öø-ÿ -]+$/.test(cand) || /^[A-Za-zÀ-ÖØ-öø-ÿ -]+,\s*(France|UK|Belgique|Suisse|Canada|USA|Germany|Maroc|Tunisie|Espagne|Italie|Luxembourg)$/i.test(cand))){
+      const candSc = scorePdfLineSemantics(cand);
+      if(!outCv.personal.ville && candSc.location>=5){
         outCv.personal.ville = cand;
         fieldConfidences['personal.ville'] = 'high';
         continue;
       }
-      if(!outCv.personal.jobTitle && cand.length<=95){
+      if(!outCv.personal.jobTitle && cand.length<=95 && candSc.description<5){
         outCv.personal.jobTitle = cand;
         fieldConfidences['personal.jobTitle'] = 'high';
-      } else if(!outCv.personal.ville && cand.length<=45 && !/\d{2,}/.test(cand) && /,/.test(cand)){
+      } else if(!outCv.personal.ville && cand.length<=45 && !/\d{2,}/.test(cand) && (/,/.test(cand) || PDF_KNOWN_LOCATIONS_RE.test(cand))){
         outCv.personal.ville = cand;
         fieldConfidences['personal.ville'] = 'medium';
       } else if(cand.length>95 && !outCv.summary){
@@ -8103,24 +9129,89 @@ function parseExtractedCvText(rawText, opts){
 
   const detectedOrder = [];
   const pushOrd = k=>{ if(detectedOrder.indexOf(k)<0) detectedOrder.push(k); };
+  const allRecords = [], experienceMeta = [], educationMeta = [];
 
   for(let bIdx=1; bIdx<blocks.length; bIdx++){
     const blk = blocks[bIdx];
-    const lines = blk.lines;
+    const rows = blk.rows;
+    const lines = rows.map(r=>r.text);
     if(!lines.length) continue;
     if(blk.type==='summary'){
       outCv.summary = (outCv.summary ? outCv.summary+'\n' : '') + lines.join(' ');
       fieldConfidences['summary'] = 'high';
     } else if(blk.type==='experiences'){
       pushOrd('experiences');
-      const exps = parsePdfExperiences(lines);
-      exps.forEach(e=>outCv.experiences.push(e));
-      fieldConfidences['experiences'] = exps.some(e=>e.poste && e.dateDebut) ? 'high' : 'medium';
+      const expRecs = parsePdfExperiencesWithValidation(rows, uiLang);
+      expRecs.forEach(rec=>{
+        allRecords.push(rec);
+        const idx = outCv.experiences.length;
+        outCv.experiences.push({
+          poste: rec.fields.poste || '',
+          entreprise: rec.fields.entreprise || '',
+          ville: rec.fields.ville || '',
+          dateDebut: rec.fields.dateDebut || '',
+          dateFin: rec.fields.dateFin || '',
+          current: !!rec.fields.current,
+          description: rec.fields.description || ''
+        });
+        experienceMeta.push({
+          id: rec.id,
+          confidence: rec.fieldConfidence,
+          issues: rec.issues,
+          issueMessages: rec.issueMessages,
+          rawDateText: rec.fields.rawDateText,
+          sourceText: rec.sourceText,
+          suggestedSection: rec.suggestedSection,
+          canSwapPrimaryFields: rec.canSwapPrimaryFields
+        });
+        if(rec.issues.length > 0){
+          const worst = rec.issues.some(iss=>['missing_dates','isolated_institution','missing_role'].indexOf(iss)>=0) ? 'low' : 'medium';
+          uncertainFields.push({
+            field:'experiences.'+idx,
+            label: t('Expérience')+' '+(idx+1)+((rec.fields.poste||rec.fields.entreprise)?' ('+(rec.fields.poste||rec.fields.entreprise)+')':''),
+            confidence: worst,
+            reason: rec.issueMessages.join(' · ')
+          });
+        }
+      });
+      fieldConfidences['experiences'] = (experienceMeta.length>0 && experienceMeta.every(m=>m.issues.length===0)) ? 'high' : 'medium';
     } else if(blk.type==='education'){
       pushOrd('education');
-      const edus = parsePdfEducation(lines);
-      edus.forEach(e=>outCv.education.push(e));
-      fieldConfidences['education'] = edus.some(e=>e.diplome) ? 'high' : 'medium';
+      const eduRecs = parsePdfEducationWithValidation(rows, uiLang);
+      eduRecs.forEach(rec=>{
+        allRecords.push(rec);
+        const idx = outCv.education.length;
+        outCv.education.push({
+          diplome: rec.fields.diplome || '',
+          etablissement: rec.fields.etablissement || '',
+          ville: rec.fields.ville || '',
+          dateDebut: rec.fields.dateDebut || '',
+          dateFin: rec.fields.dateFin || '',
+          specialisation: rec.fields.specialisation || '',
+          mention: rec.fields.mention || '',
+          description: rec.fields.description || ''
+        });
+        educationMeta.push({
+          id: rec.id,
+          confidence: rec.fieldConfidence,
+          issues: rec.issues,
+          issueMessages: rec.issueMessages,
+          rawDateText: rec.fields.rawDateText,
+          sourceText: rec.sourceText,
+          suggestedSection: rec.suggestedSection,
+          canSwapPrimaryFields: rec.canSwapPrimaryFields
+        });
+        if(rec.issues.length > 0){
+          const worst = rec.issues.some(iss=>['isolated_institution','missing_degree'].indexOf(iss)>=0) ? 'low' : 'medium';
+          uncertainFields.push({
+            field:'education.'+idx,
+            label: t('Formation')+' '+(idx+1)+((rec.fields.diplome||rec.fields.etablissement)?' ('+(rec.fields.diplome||rec.fields.etablissement)+')':''),
+            confidence: worst,
+            reason: rec.issueMessages.join(' · ')
+          });
+        }
+      });
+      fieldConfidences['education'] = (educationMeta.length>0 && educationMeta.every(m=>m.issues.length===0)) ? 'high' : 'medium';
     } else if(blk.type==='skills' || blk.type==='tools' || blk.type==='qualities'){
       pushOrd('skills');
       parsePdfSkills(lines, blk.type, outCv.skills);
@@ -8145,15 +9236,15 @@ function parseExtractedCvText(rawText, opts){
     } else if(blk.type==='interests'){
       pushOrd('interests');
       lines.forEach(ln=>{
-        ln.replace(/^[•\-\*–—]\s*/,'').split(/\s*[•·,|;]\s*/).map(s=>s.trim()).filter(Boolean).forEach(p=>{
+        ln.replace(/^[•\-\*▪▸◦–—]\s*/,'').split(/\s*[•·,|;]\s*/).map(s=>s.trim()).filter(Boolean).forEach(p=>{
           if(outCv.interests.indexOf(p)<0) outCv.interests.push(p);
         });
       });
       fieldConfidences['interests'] = 'high';
     } else if(blk.type==='custom'){
       const csId = 'cs_imp_' + (outCv.customSections.length + 1);
-      const isList = lines.filter(l=>/^[•\-\*–—]/.test(l)).length >= Math.ceil(lines.length*0.5);
-      const content = lines.map(l=>l.replace(/^[•\*]\s*/,'').trim()).filter(Boolean).join('\n');
+      const isList = lines.filter(l=>/^[•\-\*▪▸◦–—]/.test(l)).length >= Math.ceil(lines.length*0.5);
+      const content = lines.map(l=>l.replace(/^[•\*▪▸◦]\s*/,'').trim()).filter(Boolean).join('\n');
       outCv.customSections.push({
         id: csId, title: blk.title, titleEn: blk.title,
         type: isList ? 'list' : 'paragraph', content, items: [], enabled: true
@@ -8178,7 +9269,7 @@ function parseExtractedCvText(rawText, opts){
 
   outCv.sectionOrder = resolveSectionOrder(outCv.meta.mode, detectedOrder.length ? detectedOrder : outCv.sectionOrder, outCv.customSections);
   const lowCount = uncertainFields.filter(u=>u.confidence==='low').length;
-  const overallConfidence = lowCount===0 ? 'high' : (lowCount<=2 ? 'medium' : 'low');
+  const overallConfidence = (lowCount===0 && uncertainFields.length<=1) ? 'high' : (lowCount<=2 ? 'medium' : 'low');
 
   return {
     cv: outCv,
@@ -8186,223 +9277,21 @@ function parseExtractedCvText(rawText, opts){
     requiresOcr: false,
     charCount: nonSpaceChars,
     pageCount,
-    detectedLayout: opts.detectedLayout || 'single-column',
+    detectedLayout: detectedLayout || 'single-column',
     overallConfidence,
     fieldConfidences,
     uncertainFields,
-    rawText: normalizedText
+    warnings,
+    rawText: normalizedText,
+    records: allRecords,
+    experienceMeta,
+    educationMeta
   };
-}
-
-const PDF_ROLE_OR_DEGREE_START_RE = /^(ing[eé]nieur|d[eé]veloppeur|d[eé]veloppeuse|chef(?:fe)?|responsable|directeur|directrice|consultant|consultante|manager|lead|senior|junior|architecte|analyste|stagiaire|alternant|alternante|charg[eé]e?|technicien|technicienne|assistant|assistante|coordinateur|coordinatrice|contr[oô]leur|contr[oô]leuse|auditeur|auditrice|comptable|designer|product|project|data|software|full[\s-]?stack|front[\s-]?end|back[\s-]?end|devops|cloud|sre|cto|ceo|cfo|coo|vp|head|specialist|engineer|developer|director|intern|associate|master|licence|bachelor|doctorat|phd|dipl[oô]me|bts|dut|but|mba|m1|m2|l1|l2|l3|bac|classe\s+pr[eé]pa)\b/i;
-
-function isLikelyPdfAllCapsOrg(s){
-  const t0 = String(s||'').trim();
-  const letters = t0.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g,'');
-  if(letters.length < 2) return false;
-  return t0 === t0.toUpperCase() && !PDF_ROLE_OR_DEGREE_START_RE.test(t0);
-}
-
-function splitPdfOrgAndCity(rawOrg){
-  const s = String(rawOrg||'').trim();
-  if(!s) return { org:'', ville:'' };
-  if(s.indexOf(' | ')>=0){
-    const p = s.split(/\s+\|\s+/);
-    return { org:p[0].trim(), ville:p.slice(1).join(', ').trim() };
-  }
-  if(s.indexOf(',')>=0){
-    const p = s.split(',');
-    return { org:p[0].trim(), ville:p.slice(1).join(',').trim() };
-  }
-  if(/ — | - /.test(s)){
-    const p = s.split(/\s+(?:—|-)\s+/);
-    return { org:p[0].trim(), ville:p.slice(1).join(', ').trim() };
-  }
-  return { org:s, ville:'' };
-}
-
-function splitPdfTitleOrgCity(raw){
-  let title = String(raw||'').trim(), org = '', ville = '';
-  if(/ \| | — | - /.test(title)){
-    const parts = title.split(/\s+(?:\||—|-)\s+/).map(p=>p.trim()).filter(Boolean);
-    if(parts.length >= 3){
-      if(isLikelyPdfAllCapsOrg(parts[0]) && PDF_ROLE_OR_DEGREE_START_RE.test(parts[1])){
-        org = parts[0]; title = parts[1];
-      } else {
-        title = parts[0]; org = parts[1];
-      }
-      ville = parts.slice(2).join(', ');
-    } else if(parts.length === 2){
-      if(isLikelyPdfAllCapsOrg(parts[0]) && (PDF_ROLE_OR_DEGREE_START_RE.test(parts[1]) || parts[1] !== parts[1].toUpperCase())){
-        const oc = splitPdfOrgAndCity(parts[0]);
-        org = oc.org; ville = oc.ville; title = parts[1];
-      } else {
-        title = parts[0];
-        const oc = splitPdfOrgAndCity(parts[1]);
-        org = oc.org; ville = oc.ville;
-      }
-    }
-  }
-  return { title, org, ville };
-}
-
-function parsePdfExperiences(lines){
-  const results = [];
-  let cur = null;
-  for(let idx=0; idx<lines.length; idx++){
-    const line = lines[idx];
-    const pipeCells = line.indexOf('|')>=0 ? line.split('|').map(c=>c.trim()).filter(Boolean) : [];
-    if(pipeCells.length>=2 && /^(poste|role|position|title|entreprise|company|dates?)$/i.test(pipeCells[0]) && /^(poste|role|position|title|entreprise|company|dates?|missions?|description)$/i.test(pipeCells[1])) continue;
-    if(pipeCells.length>=4 && pipeCells.some(c=>extractPdfDateRange(c)!==null)){
-      let poste='', entreprise='', dateDebut='', dateFin='', isCur=false;
-      const desc = [];
-      pipeCells.forEach(cell=>{
-        const dr = extractPdfDateRange(cell);
-        if(dr){ dateDebut=dr.dateDebut; dateFin=dr.dateFin; isCur=dr.current; if(dr.rest && !poste) poste=dr.rest; }
-        else if(!poste) poste = cell;
-        else if(!entreprise) entreprise = cell;
-        else desc.push(cell);
-      });
-      if(poste || entreprise){
-        cur = {poste, entreprise, ville:'', dateDebut, dateFin, current:isCur, description:desc.join('\n')};
-        results.push(cur);
-        continue;
-      }
-    }
-    const isBullet = /^[•\-\*–—]\s+/.test(line);
-    const dr = !isBullet ? extractPdfDateRange(line) : null;
-    if(dr){
-      if(cur && !cur.dateDebut && !cur.description){
-        cur.dateDebut = dr.dateDebut;
-        cur.dateFin = dr.dateFin;
-        cur.current = dr.current;
-        if(dr.rest){
-          if(!cur.entreprise && isLikelyPdfAllCapsOrg(cur.poste) && (PDF_ROLE_OR_DEGREE_START_RE.test(dr.rest) || dr.rest !== dr.rest.toUpperCase())){
-            const oc = splitPdfOrgAndCity(cur.poste);
-            cur.entreprise = oc.org;
-            if(oc.ville && !cur.ville) cur.ville = oc.ville;
-            const spRest = splitPdfTitleOrgCity(dr.rest);
-            cur.poste = spRest.title;
-            if(spRest.ville && !cur.ville) cur.ville = spRest.ville;
-          } else if(!cur.entreprise){
-            const oc = splitPdfOrgAndCity(dr.rest);
-            cur.entreprise = oc.org;
-            if(oc.ville && !cur.ville) cur.ville = oc.ville;
-          }
-        }
-        continue;
-      }
-      const sp = splitPdfTitleOrgCity(dr.rest);
-      cur = {poste:sp.title, entreprise:sp.org, ville:sp.ville, dateDebut:dr.dateDebut, dateFin:dr.dateFin, current:dr.current, description:''};
-      results.push(cur);
-      continue;
-    }
-    const nextLine = idx+1 < lines.length ? lines[idx+1] : '';
-    const nextIsBullet = /^[•\-\*–—]\s+/.test(nextLine);
-    const nextDr = (nextLine && !nextIsBullet) ? extractPdfDateRange(nextLine) : null;
-    const line2 = idx+2 < lines.length ? lines[idx+2] : '';
-    const line2Dr = (line2 && !/^[•\-\*–—]\s+/.test(line2) && nextLine && !nextIsBullet && nextLine.length<=85) ? extractPdfDateRange(line2) : null;
-    const startsNewEntryBeforeDateLine = !isBullet && !!cur && !!(cur.dateDebut || cur.description) && (nextDr !== null || (!!cur.description && line2Dr !== null));
-
-    if(!cur || startsNewEntryBeforeDateLine || (!isBullet && !!cur.description && / — | \| /.test(line))){
-      const sp = splitPdfTitleOrgCity(line.replace(/^[•\-\*–—]\s*/,''));
-      cur = {poste:sp.title, entreprise:sp.org, ville:sp.ville, dateDebut:'', dateFin:'', current:false, description:''};
-      results.push(cur);
-      continue;
-    }
-    if(!isBullet && !cur.entreprise && !cur.description && line.length<=95 && !/\.$/.test(line)){
-      if(isLikelyPdfAllCapsOrg(cur.poste) && (PDF_ROLE_OR_DEGREE_START_RE.test(line) || (line !== line.toUpperCase() && line.indexOf(',')<0))){
-        const oc = splitPdfOrgAndCity(cur.poste);
-        cur.entreprise = oc.org;
-        if(oc.ville && !cur.ville) cur.ville = oc.ville;
-        const spRole = splitPdfTitleOrgCity(line);
-        cur.poste = spRole.title;
-        if(spRole.org && !cur.ville) cur.ville = spRole.org;
-      } else {
-        const oc = splitPdfOrgAndCity(line);
-        cur.entreprise = oc.org;
-        if(oc.ville) cur.ville = oc.ville;
-      }
-      continue;
-    }
-    const cleanB = line.replace(/^[•\-\*–—]\s*/,'').trim();
-    cur.description = cur.description ? cur.description+'\n'+cleanB : cleanB;
-  }
-  return results;
-}
-
-function parsePdfEducation(lines){
-  const results = [];
-  let cur = null;
-  for(let idx=0; idx<lines.length; idx++){
-    const line = lines[idx];
-    const pipeCells = line.indexOf('|')>=0 ? line.split('|').map(c=>c.trim()).filter(Boolean) : [];
-    if(pipeCells.length>=2 && /^(dipl[oô]me|degree|formation|[eé]tablissement|institution|dates?)$/i.test(pipeCells[0]) && /^(dipl[oô]me|degree|formation|[eé]tablissement|institution|dates?|mention)$/i.test(pipeCells[1])) continue;
-    if(pipeCells.length>=4 && pipeCells.some(c=>extractPdfDateRange(c)!==null || PDF_SINGLE_DATE_RE.test(c))){
-      let diplome='', etablissement='', dateDebut='', dateFin='', mention='';
-      pipeCells.forEach(cell=>{
-        const dr = extractPdfDateRange(cell);
-        if(dr){ dateDebut=dr.dateDebut; dateFin=dr.dateFin; }
-        else if(PDF_SINGLE_DATE_RE.test(cell)) dateFin = cell;
-        else if(!diplome) diplome = cell;
-        else if(!etablissement) etablissement = cell;
-        else mention = mention ? mention+' · '+cell : cell;
-      });
-      if(diplome || etablissement){
-        cur = {diplome, etablissement, ville:'', dateDebut, dateFin, specialisation:'', mention, description:''};
-        results.push(cur);
-        continue;
-      }
-    }
-    const isBullet = /^[•\-\*–—]\s+/.test(line);
-    const dr = !isBullet ? extractPdfDateRange(line) : null;
-    if(dr){
-      if(cur && !cur.dateDebut && !cur.description){
-        cur.dateDebut = dr.dateDebut;
-        cur.dateFin = dr.dateFin;
-        if(dr.rest && !cur.etablissement){
-          const oc = splitPdfOrgAndCity(dr.rest);
-          cur.etablissement = oc.org;
-          if(oc.ville && !cur.ville) cur.ville = oc.ville;
-        }
-        continue;
-      }
-      const sp = splitPdfTitleOrgCity(dr.rest);
-      cur = {diplome:sp.title, etablissement:sp.org, ville:sp.ville, dateDebut:dr.dateDebut, dateFin:dr.dateFin, specialisation:'', mention:'', description:''};
-      results.push(cur);
-      continue;
-    }
-    const nextLine = idx+1 < lines.length ? lines[idx+1] : '';
-    const nextIsBullet = /^[•\-\*–—]\s+/.test(nextLine);
-    const nextDr = (nextLine && !nextIsBullet) ? extractPdfDateRange(nextLine) : null;
-    const startsNewEntryBeforeDateLine = !isBullet && !!cur && !!(cur.dateDebut || cur.description) && nextDr !== null;
-
-    if(!cur || startsNewEntryBeforeDateLine || (!isBullet && !!(cur.etablissement || cur.description) && / — | \| /.test(line) && PDF_ROLE_OR_DEGREE_START_RE.test(line))){
-      const sp = splitPdfTitleOrgCity(line.replace(/^[•\-\*–—]\s*/,''));
-      cur = {diplome:sp.title, etablissement:sp.org, ville:sp.ville, dateDebut:'', dateFin:'', specialisation:'', mention:'', description:''};
-      results.push(cur);
-      continue;
-    }
-    if(!cur.etablissement && !cur.description && line.length<=110){
-      const parts = line.split(/\s+—\s+|\s+\|\s+|\s*,\s*/);
-      cur.etablissement = parts[0].trim();
-      if(parts.length===2) cur.ville = parts[1].trim();
-      else if(parts.length>=3){ cur.specialisation = parts[1].trim(); cur.ville = parts.slice(2).join(', ').trim(); }
-      continue;
-    }
-    if(!cur.mention && /\b(mention\s+\w+|honours|honors|merit|distinction|2:1|1st)\b/i.test(line) && line.length<=45){
-      cur.mention = line.trim();
-      continue;
-    }
-    const cleanD = line.replace(/^[•\-\*–—]\s*/,'').trim();
-    cur.description = cur.description ? cur.description+'\n'+cleanD : cleanD;
-  }
-  return results;
 }
 
 function parsePdfSkills(lines, defaultKind, target){
   const addUniq = (arr, it)=>{
-    const c = String(it||'').replace(/^[•\-\*–—]\s*/,'').trim();
+    const c = String(it||'').replace(/^[•\-\*▪▸◦–—]\s*/,'').trim();
     if(!c || c.length>85) return;
     if(!arr.some(x=>x.toLowerCase()===c.toLowerCase())) arr.push(c);
   };
@@ -8430,7 +9319,7 @@ function parsePdfSkills(lines, defaultKind, target){
     }
     if(cur.trim()) tokens.push(cur.trim());
     tokens.forEach(tok=>{
-      const cTok = tok.replace(/^[•\-\*–—]\s*/,'').trim();
+      const cTok = tok.replace(/^[•\-\*▪▸◦–—]\s*/,'').trim();
       if(!cTok) return;
       if(bucket==='tools') addUniq(target.tools, cTok);
       else if(bucket==='technical') addUniq(target.technical, cTok);
@@ -8461,7 +9350,7 @@ function parsePdfLanguages(lines){
     expanded.push(line);
   });
   expanded.forEach(line=>{
-    const clean = line.replace(/^[•\-\*–—]\s*/,'').trim();
+    const clean = line.replace(/^[•\-\*▪▸◦–—]\s*/,'').trim();
     if(!clean) return;
     if(results.length>0 && /^(TOEIC|TOEFL|IELTS|Cambridge|Score)/i.test(clean) && clean.indexOf(':')<0){
       const prev = results[results.length-1];
@@ -8486,7 +9375,7 @@ function parsePdfLanguages(lines){
 function parsePdfCertifications(lines){
   const results = [];
   lines.forEach(line=>{
-    const clean = line.replace(/^[•\-\*–—]\s*/,'').trim();
+    const clean = line.replace(/^[•\-\*▪▸◦–—]\s*/,'').trim();
     if(!clean) return;
     let nom = clean, organisme = '', date = '', idCert = '';
     const idM = /\((?:ID\s*:\s*|Score\s*)([^)]+)\)/i.exec(nom);
@@ -8498,11 +9387,17 @@ function parsePdfCertifications(lines){
     if(parts.length>=2){
       nom = parts[0].trim();
       const meta = parts.slice(1).join(', ').trim();
-      const dm = new RegExp('('+PDF_DATE_TOK+')','i').exec(meta);
+      const dm = PDF_DATE_FIND_RE.exec(meta);
       if(dm){
         date = dm[1];
         organisme = meta.replace(dm[0],'').replace(/^[,\s—-]+|[,\s—-]+$/g,'').trim();
       } else organisme = meta;
+    } else {
+      const di = extractPdfDateInfo(nom, { allowLooseSingleDate:true, defaultSingleAsEnd:true });
+      if(di && di.rest){
+        nom = di.rest;
+        date = di.dateFin || di.dateDebut;
+      }
     }
     if(nom) results.push({nom, organisme, date, idCert, lien:''});
   });
@@ -8513,7 +9408,7 @@ function parsePdfProjects(lines){
   const results = [];
   let cur = null;
   lines.forEach(line=>{
-    const isBullet = /^[•\-\*–—]\s+/.test(line);
+    const isBullet = /^[•\-\*▪▸◦–—]\s+/.test(line);
     if(cur && /^(R[eé]sultats?|Results?)\s*:\s*(.+)$/i.test(line)){
       const m = /^(?:R[eé]sultats?|Results?)\s*:\s*(.+)$/i.exec(line);
       if(m) cur.resultats = m[1].trim();
@@ -8525,7 +9420,7 @@ function parsePdfProjects(lines){
       return;
     }
     if(!cur || (!isBullet && cur.realisations && line.length<=75)){
-      cur = {nom:line.replace(/^[•\-\*–—]\s*/,''), contexte:'', technologies:'', realisations:'', resultats:'', lien:''};
+      cur = {nom:line.replace(/^[•\-\*▪▸◦–—]\s*/,''), contexte:'', technologies:'', realisations:'', resultats:'', lien:''};
       results.push(cur);
       return;
     }
@@ -8537,7 +9432,7 @@ function parsePdfProjects(lines){
       cur.contexte = line;
       return;
     }
-    const b = line.replace(/^[•\-\*–—]\s*/,'').trim();
+    const b = line.replace(/^[•\*▪▸◦]\s*/,'').trim();
     cur.realisations = cur.realisations ? cur.realisations+'\n'+b : b;
   });
   return results;
@@ -8547,8 +9442,8 @@ function parsePdfActivities(lines){
   const results = [];
   let cur = null;
   lines.forEach(line=>{
-    const isBullet = /^[•\-\*–—]\s+/.test(line);
-    const dr = !isBullet ? extractPdfDateRange(line) : null;
+    const isBullet = /^[•\-\*▪▸◦–—]\s+/.test(line);
+    const dr = !isBullet ? extractPdfDateInfo(line, { allowLooseSingleDate:true }) : null;
     if(dr){
       let fonction = dr.rest, organisation = '';
       if(/ — | - /.test(fonction)){
@@ -8560,15 +9455,16 @@ function parsePdfActivities(lines){
       return;
     }
     if(!cur){
-      cur = {fonction:line.replace(/^[•\-\*–—]\s*/,''), organisation:'', ville:'', dateDebut:'', dateFin:'', description:''};
+      cur = {fonction:line.replace(/^[•\-\*▪▸◦–—]\s*/,''), organisation:'', ville:'', dateDebut:'', dateFin:'', description:''};
       results.push(cur);
       return;
     }
     if(!isBullet && !cur.organisation && !cur.description && line.length<=80){
-      const p = line.split(','); cur.organisation = p[0].trim(); cur.ville = p.slice(1).join(',').trim();
+      const oc = splitPdfOrgAndCitySmart(line);
+      cur.organisation = oc.org; cur.ville = oc.ville;
       return;
     }
-    const b = line.replace(/^[•\-\*–—]\s*/,'').trim();
+    const b = line.replace(/^[•\*▪▸◦]\s*/,'').trim();
     cur.description = cur.description ? cur.description+'\n'+b : b;
   });
   return results;
@@ -8578,7 +9474,6 @@ async function processPdfBytes(bytes, filename){
   hidePdfAlert();
   setPdfProgress(20, t('Extraction et analyse du CV en cours…'));
 
-  // 1. Check native header & encryption first, and also try PDF.js
   const nativeRes = await extractPdfTextNativeFromBytes(bytes);
   if(nativeRes.error === 'corrupted'){
     setPdfProgress(null);
@@ -8608,7 +9503,11 @@ async function processPdfBytes(bytes, filename){
   const ordered = reconstructReadingOrderFromItems(useItems, pageWidth);
   const parsed = parseExtractedCvText(ordered.text, {
     pageCount,
-    detectedLayout: ordered.detectedLayout
+    detectedLayout: ordered.detectedLayout,
+    rows: ordered.rows,
+    items: useItems,
+    pageWidth,
+    uiLang: LANG==='en' ? 'en' : 'fr'
   });
 
   setPdfProgress(null);
@@ -8683,7 +9582,7 @@ async function runPdfOcrFallback(){
     }
     setPdfProgress(null);
     const fullText = pageTexts.join('\n\n');
-    const parsed = parseExtractedCvText(fullText, { pageCount: _pdfJsDoc.numPages || 1, detectedLayout: 'single-column' });
+    const parsed = parseExtractedCvText(fullText, { pageCount: _pdfJsDoc.numPages || 1, detectedLayout: 'single-column', uiLang: LANG==='en' ? 'en' : 'fr' });
     if(parsed.isScanned){
       showPdfAlert('error', t('PDF scanné ou basé sur une image détecté (reconnaissance optique OCR requise)'), t("Impossible d'exécuter l'OCR dans cet environnement ou aucun texte lisible n'a été trouvé sur l'image."));
       return;
@@ -8705,6 +9604,14 @@ function confBadgeHtml(level){
   return '<span class="conf-tag low">'+ICO.warn+'<span>'+esc(t('Non détecté'))+'</span></span>';
 }
 
+function pdfFieldConfWrap(conf, extraClass, innerHtml){
+  const cls = ['field'];
+  if(extraClass) cls.push(extraClass);
+  if(conf === 'low') cls.push('low-conf');
+  else if(conf === 'medium') cls.push('med-conf');
+  return '<div class="'+cls.join(' ')+'">'+innerHtml+'</div>';
+}
+
 function renderPdfReviewScreen(){
   const host = document.getElementById('pdf-review-container');
   const confirmBtn = document.getElementById('pdf-confirm-import-btn');
@@ -8717,9 +9624,14 @@ function renderPdfReviewScreen(){
   const d = _pdfDraftCv;
   const fc = res.fieldConfidences || {};
 
+  const warningsHtml = (res.warnings && res.warnings.length)
+    ? '<div style="font-size:.72rem;color:var(--warning);display:flex;flex-direction:column;gap:3px;margin-top:2px;">'
+      +res.warnings.map(w=>'<div>'+ICO.warn+' <span>'+esc(w)+'</span></div>').join('')+'</div>'
+    : '';
+
   const uncertainHtml = (res.uncertainFields && res.uncertainFields.length)
     ? '<div style="font-size:.73rem;font-weight:700;color:var(--warning);margin-top:2px;">'+esc(t('Champs signalés pour vérification ({0}) :', res.uncertainFields.length))+'</div>'
-      +'<div class="pdf-uncertain-list">'+res.uncertainFields.map(u=>'<span class="pdf-uncertain-chip">'+ICO.warn+'<b>'+esc(u.label)+'</b></span>').join('')+'</div>'
+      +'<div class="pdf-uncertain-list">'+res.uncertainFields.map(u=>'<span class="pdf-uncertain-chip" title="'+escAttr(u.reason||'')+'">'+ICO.warn+'<b>'+esc(u.label)+'</b></span>').join('')+'</div>'
     : '<div style="font-size:.73rem;color:var(--success);display:flex;align-items:center;gap:6px;">'+ICO.check+'<span>'+esc(t("Tous les champs principaux ont été identifiés avec une confiance élevée. Vérifiez et ajustez librement les données ci-dessous avant d'importer."))+'</span></div>';
 
   const pFields = [
@@ -8738,73 +9650,121 @@ function renderPdfReviewScreen(){
 
   const personalInputsHtml = pFields.map(pf=>{
     const val = d.personal[pf.k] || '';
-    const conf = fc['personal.'+pf.k] || (val ? 'high' : (['prenom','nom','jobTitle','email','telephone','ville'].indexOf(pf.k)>=0 ? 'low' : 'high'));
-    const isLow = conf==='low' || conf==='medium';
-    const badge = (['prenom','nom','jobTitle','email','telephone','ville'].indexOf(pf.k)>=0 || val) ? confBadgeHtml(val ? (conf==='low'?'medium':conf) : 'low') : '';
-    return '<div class="field'+(pf.span===2?' span-2':'')+(isLow && !val ? ' low-conf' : '')+'">'
-      +'<div class="field-label-row"><label for="pdf-rev-p-'+pf.k+'">'+esc(pf.label)+'</label>'+badge+'</div>'
-      +'<input type="text" id="pdf-rev-p-'+pf.k+'" value="'+escAttr(val)+'" oninput="updatePdfDraftPersonal(\''+pf.k+'\',this.value)">'
+    const isCore = ['prenom','nom','jobTitle','email','telephone','ville'].indexOf(pf.k) >= 0;
+    const rawConf = fc['personal.'+pf.k] || (val ? 'high' : (isCore ? 'low' : 'high'));
+    const fieldConf = (!val && isCore) ? 'low' : (rawConf === 'low' ? 'low' : (rawConf === 'medium' ? 'medium' : 'high'));
+    const badge = (isCore || val) ? confBadgeHtml(val ? (rawConf==='low'?'medium':rawConf) : 'low') : '';
+    return pdfFieldConfWrap(
+      fieldConf,
+      pf.span===2 ? 'span-2' : '',
+      '<div class="field-label-row"><label for="pdf-rev-p-'+pf.k+'">'+esc(pf.label)+'</label>'+badge+'</div>'
+      +'<input type="text" id="pdf-rev-p-'+pf.k+'" value="'+escAttr(val)+'" oninput="updatePdfDraftPersonal(\''+pf.k+'\',this.value,this)">'
+    );
+  }).join('');
+
+  const expMetaList = res.experienceMeta || [];
+  const expCardsHtml = d.experiences.map((e,i)=>{
+    const meta = expMetaList[i] || { confidence:{}, issues:[], issueMessages:[], sourceText:'', suggestedSection:null };
+    const mc = meta.confidence || {};
+    const posteConf = e.poste ? (mc.poste || 'high') : 'low';
+    const entConf = e.entreprise ? (mc.entreprise || 'high') : 'low';
+    const debConf = e.dateDebut ? (mc.dates || 'high') : 'low';
+    const finConf = (e.current || e.dateFin) ? (mc.dates || 'high') : (e.dateDebut ? 'medium' : 'low');
+    const issuesHtml = (meta.issueMessages && meta.issueMessages.length)
+      ? '<div class="pdf-card-issues">'+meta.issueMessages.map(msg=>'<span class="pdf-card-issue-pill">'+ICO.warn+'<span>'+esc(msg)+'</span></span>').join(' · ')+'</div>'
+      : '';
+    const eduBtnCls = 'btn-small' + (meta.suggestedSection==='education' ? ' btn-suggest-move' : '');
+    const eduBtnLbl = '→ '+esc(t('Formation')) + (meta.suggestedSection==='education' ? ' ('+esc(t('Recommandé'))+')' : '');
+    const sourceHtml = meta.sourceText
+      ? '<details class="pdf-card-source"><summary>'+esc(t('Texte source extrait'))+'</summary><pre>'+esc(meta.sourceText)+'</pre></details>'
+      : '';
+    return '<div class="item-card">'
+      +'<div class="item-card-label">'+esc(t('Expérience'))+' '+(i+1)+'</div>'
+      +'<div class="card-actions">'
+        +'<button type="button" class="btn-small" style="padding:2px 7px;font-size:.66rem;" onclick="swapPdfDraftPrimaryFields(\'experiences\','+i+')" title="'+escAttr(t('Inverser Poste / Entreprise'))+'">⇄ '+esc(t('Inverser'))+'</button>'
+        +'<button type="button" class="'+eduBtnCls+'" style="padding:2px 7px;font-size:.66rem;" onclick="movePdfDraftEntry(\'experiences\','+i+',\'education\')" title="'+escAttr(t('Déplacer vers Formation'))+'">'+eduBtnLbl+'</button>'
+        +'<button type="button" class="btn-small" style="padding:2px 7px;font-size:.66rem;" onclick="movePdfDraftEntry(\'experiences\','+i+',\'projects\')" title="'+escAttr(t('Déplacer vers Projets'))+'">→ '+esc(t('Projets'))+'</button>'
+        +'<button type="button" class="btn-small" style="padding:2px 7px;font-size:.66rem;" onclick="movePdfDraftEntry(\'experiences\','+i+',\'activities\')" title="'+escAttr(t('Déplacer vers Activités'))+'">→ '+esc(t('Activités'))+'</button>'
+        +'<button type="button" class="btn-icon del" onclick="removePdfDraftItem(\'experiences\','+i+')" aria-label="'+escAttr(t('Supprimer'))+'">'+ICO.close+'</button>'
+      +'</div>'
+      +issuesHtml
+      +'<div class="form-grid-2">'
+        +pdfFieldConfWrap(posteConf, '', '<label>'+esc(t('Poste'))+'</label><input type="text" value="'+escAttr(e.poste)+'" oninput="updatePdfDraftItem(\'experiences\','+i+',\'poste\',this.value,this)">')
+        +pdfFieldConfWrap(entConf, '', '<label>'+esc(t('Entreprise'))+'</label><input type="text" value="'+escAttr(e.entreprise)+'" oninput="updatePdfDraftItem(\'experiences\','+i+',\'entreprise\',this.value,this)">')
+        +'<div class="field"><label>'+esc(t('Ville / Pays'))+'</label><input type="text" value="'+escAttr(e.ville)+'" oninput="updatePdfDraftItem(\'experiences\','+i+',\'ville\',this.value,this)"></div>'
+        +pdfFieldConfWrap(debConf, '', '<label>'+esc(t('Date de début'))+'</label><input type="text" value="'+escAttr(e.dateDebut)+'" oninput="updatePdfDraftItem(\'experiences\','+i+',\'dateDebut\',this.value,this)">')
+        +pdfFieldConfWrap(finConf, '', '<label>'+esc(t('Date de fin'))+'</label><input type="text" value="'+escAttr(e.dateFin)+'" oninput="updatePdfDraftItem(\'experiences\','+i+',\'dateFin\',this.value,this)">')
+        +'<div class="field field-check"><input type="checkbox" id="pdf-exp-cur-'+i+'" '+(e.current?'checked':'')+' onchange="updatePdfDraftItem(\'experiences\','+i+',\'current\',this.checked,this)"><label for="pdf-exp-cur-'+i+'">'+esc(t('Poste actuel'))+'</label></div>'
+        +'<div class="field span-2"><label>'+esc(t('Description / réalisations'))+'</label><textarea oninput="updatePdfDraftItem(\'experiences\','+i+',\'description\',this.value,this)">'+esc(e.description)+'</textarea></div>'
+      +'</div>'
+      +sourceHtml
     +'</div>';
   }).join('');
 
-  const expCardsHtml = d.experiences.map((e,i)=>'<div class="item-card">'
-    +'<div class="item-card-label">'+esc(t('Expérience'))+' '+(i+1)+'</div>'
-    +'<div class="card-actions">'
-      +'<button type="button" class="btn-small" style="padding:2px 7px;font-size:.66rem;" onclick="reclassifyPdfDraftExp('+i+',\'projects\')" title="'+escAttr(t('Déplacer vers Projets'))+'">→ '+esc(t('Projets'))+'</button>'
-      +'<button type="button" class="btn-small" style="padding:2px 7px;font-size:.66rem;" onclick="reclassifyPdfDraftExp('+i+',\'activities\')" title="'+escAttr(t('Déplacer vers Activités'))+'">→ '+esc(t('Activités'))+'</button>'
-      +'<button type="button" class="btn-icon del" onclick="removePdfDraftItem(\'experiences\','+i+')" aria-label="'+escAttr(t('Supprimer'))+'">'+ICO.close+'</button>'
-    +'</div>'
-    +'<div class="form-grid-2">'
-      +'<div class="field"><label>'+esc(t('Poste'))+'</label><input type="text" value="'+escAttr(e.poste)+'" oninput="updatePdfDraftItem(\'experiences\','+i+',\'poste\',this.value)"></div>'
-      +'<div class="field"><label>'+esc(t('Entreprise'))+'</label><input type="text" value="'+escAttr(e.entreprise)+'" oninput="updatePdfDraftItem(\'experiences\','+i+',\'entreprise\',this.value)"></div>'
-      +'<div class="field"><label>'+esc(t('Ville / Pays'))+'</label><input type="text" value="'+escAttr(e.ville)+'" oninput="updatePdfDraftItem(\'experiences\','+i+',\'ville\',this.value)"></div>'
-      +'<div class="field"><label>'+esc(t('Date de début'))+'</label><input type="text" value="'+escAttr(e.dateDebut)+'" oninput="updatePdfDraftItem(\'experiences\','+i+',\'dateDebut\',this.value)"></div>'
-      +'<div class="field"><label>'+esc(t('Date de fin'))+'</label><input type="text" value="'+escAttr(e.dateFin)+'" oninput="updatePdfDraftItem(\'experiences\','+i+',\'dateFin\',this.value)"></div>'
-      +'<div class="field field-check"><input type="checkbox" id="pdf-exp-cur-'+i+'" '+(e.current?'checked':'')+' onchange="updatePdfDraftItem(\'experiences\','+i+',\'current\',this.checked)"><label for="pdf-exp-cur-'+i+'">'+esc(t('Poste actuel'))+'</label></div>'
-      +'<div class="field span-2"><label>'+esc(t('Description / réalisations'))+'</label><textarea oninput="updatePdfDraftItem(\'experiences\','+i+',\'description\',this.value)">'+esc(e.description)+'</textarea></div>'
-    +'</div></div>').join('');
-
-  const eduCardsHtml = d.education.map((e,i)=>'<div class="item-card">'
-    +'<div class="item-card-label">'+esc(t('Formation'))+' '+(i+1)+'</div>'
-    +'<div class="card-actions"><button type="button" class="btn-icon del" onclick="removePdfDraftItem(\'education\','+i+')" aria-label="'+escAttr(t('Supprimer'))+'">'+ICO.close+'</button></div>'
-    +'<div class="form-grid-2">'
-      +'<div class="field"><label>'+esc(t('Diplôme'))+'</label><input type="text" value="'+escAttr(e.diplome)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'diplome\',this.value)"></div>'
-      +'<div class="field"><label>'+esc(t('Établissement'))+'</label><input type="text" value="'+escAttr(e.etablissement)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'etablissement\',this.value)"></div>'
-      +'<div class="field"><label>'+esc(t('Ville / Pays'))+'</label><input type="text" value="'+escAttr(e.ville)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'ville\',this.value)"></div>'
-      +'<div class="field"><label>'+esc(t('Spécialisation'))+'</label><input type="text" value="'+escAttr(e.specialisation)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'specialisation\',this.value)"></div>'
-      +'<div class="field"><label>'+esc(t('Date début'))+'</label><input type="text" value="'+escAttr(e.dateDebut)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'dateDebut\',this.value)"></div>'
-      +'<div class="field"><label>'+esc(t('Date fin'))+'</label><input type="text" value="'+escAttr(e.dateFin)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'dateFin\',this.value)"></div>'
-      +'<div class="field span-2"><label>'+esc(t('Mention (optionnel)'))+'</label><input type="text" value="'+escAttr(e.mention)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'mention\',this.value)"></div>'
-      +'<div class="field span-2"><label>'+esc(t('Description / projets académiques (optionnel)'))+'</label><textarea oninput="updatePdfDraftItem(\'education\','+i+',\'description\',this.value)">'+esc(e.description)+'</textarea></div>'
-    +'</div></div>').join('');
+  const eduMetaList = res.educationMeta || [];
+  const eduCardsHtml = d.education.map((e,i)=>{
+    const meta = eduMetaList[i] || { confidence:{}, issues:[], issueMessages:[], sourceText:'', suggestedSection:null };
+    const mc = meta.confidence || {};
+    const dipConf = e.diplome ? (mc.diplome || 'high') : 'low';
+    const etabConf = e.etablissement ? (mc.etablissement || 'high') : 'low';
+    const dateConf = (!e.dateDebut && !e.dateFin) ? (mc.dates || 'low') : (mc.dates || 'high');
+    const issuesHtml = (meta.issueMessages && meta.issueMessages.length)
+      ? '<div class="pdf-card-issues">'+meta.issueMessages.map(msg=>'<span class="pdf-card-issue-pill">'+ICO.warn+'<span>'+esc(msg)+'</span></span>').join(' · ')+'</div>'
+      : '';
+    const expBtnCls = 'btn-small' + (meta.suggestedSection==='experiences' ? ' btn-suggest-move' : '');
+    const expBtnLbl = '→ '+esc(t('Expérience')) + (meta.suggestedSection==='experiences' ? ' ('+esc(t('Recommandé'))+')' : '');
+    const sourceHtml = meta.sourceText
+      ? '<details class="pdf-card-source"><summary>'+esc(t('Texte source extrait'))+'</summary><pre>'+esc(meta.sourceText)+'</pre></details>'
+      : '';
+    return '<div class="item-card">'
+      +'<div class="item-card-label">'+esc(t('Formation'))+' '+(i+1)+'</div>'
+      +'<div class="card-actions">'
+        +'<button type="button" class="btn-small" style="padding:2px 7px;font-size:.66rem;" onclick="swapPdfDraftPrimaryFields(\'education\','+i+')" title="'+escAttr(t('Inverser Diplôme / Établissement'))+'">⇄ '+esc(t('Inverser'))+'</button>'
+        +'<button type="button" class="'+expBtnCls+'" style="padding:2px 7px;font-size:.66rem;" onclick="movePdfDraftEntry(\'education\','+i+',\'experiences\')" title="'+escAttr(t('Déplacer vers Expériences'))+'">'+expBtnLbl+'</button>'
+        +'<button type="button" class="btn-icon del" onclick="removePdfDraftItem(\'education\','+i+')" aria-label="'+escAttr(t('Supprimer'))+'">'+ICO.close+'</button>'
+      +'</div>'
+      +issuesHtml
+      +'<div class="form-grid-2">'
+        +pdfFieldConfWrap(dipConf, '', '<label>'+esc(t('Diplôme'))+'</label><input type="text" value="'+escAttr(e.diplome)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'diplome\',this.value,this)">')
+        +pdfFieldConfWrap(etabConf, '', '<label>'+esc(t('Établissement'))+'</label><input type="text" value="'+escAttr(e.etablissement)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'etablissement\',this.value,this)">')
+        +'<div class="field"><label>'+esc(t('Ville / Pays'))+'</label><input type="text" value="'+escAttr(e.ville)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'ville\',this.value,this)"></div>'
+        +'<div class="field"><label>'+esc(t('Spécialisation'))+'</label><input type="text" value="'+escAttr(e.specialisation)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'specialisation\',this.value,this)"></div>'
+        +pdfFieldConfWrap(dateConf, '', '<label>'+esc(t('Date début'))+'</label><input type="text" value="'+escAttr(e.dateDebut)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'dateDebut\',this.value,this)">')
+        +pdfFieldConfWrap(dateConf, '', '<label>'+esc(t('Date fin'))+'</label><input type="text" value="'+escAttr(e.dateFin)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'dateFin\',this.value,this)">')
+        +'<div class="field span-2"><label>'+esc(t('Mention (optionnel)'))+'</label><input type="text" value="'+escAttr(e.mention)+'" oninput="updatePdfDraftItem(\'education\','+i+',\'mention\',this.value,this)"></div>'
+        +'<div class="field span-2"><label>'+esc(t('Description / projets académiques (optionnel)'))+'</label><textarea oninput="updatePdfDraftItem(\'education\','+i+',\'description\',this.value,this)">'+esc(e.description)+'</textarea></div>'
+      +'</div>'
+      +sourceHtml
+    +'</div>';
+  }).join('');
 
   const langCardsHtml = d.languages.map((l,i)=>'<div class="item-card">'
     +'<div class="item-card-label">'+esc(t('Langue'))+' '+(i+1)+'</div>'
     +'<div class="card-actions"><button type="button" class="btn-icon del" onclick="removePdfDraftItem(\'languages\','+i+')" aria-label="'+escAttr(t('Supprimer'))+'">'+ICO.close+'</button></div>'
     +'<div class="form-grid-2">'
-      +'<div class="field"><label>'+esc(t('Langue'))+'</label><input type="text" value="'+escAttr(l.langue)+'" oninput="updatePdfDraftItem(\'languages\','+i+',\'langue\',this.value)"></div>'
-      +'<div class="field"><label>'+esc(t('Niveau (CECRL)'))+'</label><select onchange="updatePdfDraftItem(\'languages\','+i+',\'niveau\',this.value)">'+CEFR_LEVELS.map(lv=>'<option value="'+escAttr(lv)+'" '+(l.niveau===lv?'selected':'')+'>'+esc(lv==='Langue maternelle'?t('Langue maternelle'):lv)+'</option>').join('')+'</select></div>'
-      +'<div class="field span-2"><label>'+esc(t('Description courte (optionnel)'))+'</label><input type="text" value="'+escAttr(l.description)+'" oninput="updatePdfDraftItem(\'languages\','+i+',\'description\',this.value)"></div>'
+      +'<div class="field"><label>'+esc(t('Langue'))+'</label><input type="text" value="'+escAttr(l.langue)+'" oninput="updatePdfDraftItem(\'languages\','+i+',\'langue\',this.value,this)"></div>'
+      +'<div class="field"><label>'+esc(t('Niveau (CECRL)'))+'</label><select onchange="updatePdfDraftItem(\'languages\','+i+',\'niveau\',this.value,this)">'+CEFR_LEVELS.map(lv=>'<option value="'+escAttr(lv)+'" '+(l.niveau===lv?'selected':'')+'>'+esc(lv==='Langue maternelle'?t('Langue maternelle'):lv)+'</option>').join('')+'</select></div>'
+      +'<div class="field span-2"><label>'+esc(t('Description courte (optionnel)'))+'</label><input type="text" value="'+escAttr(l.description)+'" oninput="updatePdfDraftItem(\'languages\','+i+',\'description\',this.value,this)"></div>'
     +'</div></div>').join('');
 
   const certCardsHtml = d.certifications.map((c,i)=>'<div class="item-card">'
     +'<div class="item-card-label">'+esc(t('Certification'))+' '+(i+1)+'</div>'
     +'<div class="card-actions"><button type="button" class="btn-icon del" onclick="removePdfDraftItem(\'certifications\','+i+')" aria-label="'+escAttr(t('Supprimer'))+'">'+ICO.close+'</button></div>'
     +'<div class="form-grid-2">'
-      +'<div class="field span-2"><label>'+esc(t('Nom de la certification'))+'</label><input type="text" value="'+escAttr(c.nom)+'" oninput="updatePdfDraftItem(\'certifications\','+i+',\'nom\',this.value)"></div>'
-      +'<div class="field"><label>'+esc(t('Organisme'))+'</label><input type="text" value="'+escAttr(c.organisme)+'" oninput="updatePdfDraftItem(\'certifications\','+i+',\'organisme\',this.value)"></div>'
-      +'<div class="field"><label>'+esc(t('Date'))+'</label><input type="text" value="'+escAttr(c.date)+'" oninput="updatePdfDraftItem(\'certifications\','+i+',\'date\',this.value)"></div>'
+      +'<div class="field span-2"><label>'+esc(t('Nom de la certification'))+'</label><input type="text" value="'+escAttr(c.nom)+'" oninput="updatePdfDraftItem(\'certifications\','+i+',\'nom\',this.value,this)"></div>'
+      +'<div class="field"><label>'+esc(t('Organisme'))+'</label><input type="text" value="'+escAttr(c.organisme)+'" oninput="updatePdfDraftItem(\'certifications\','+i+',\'organisme\',this.value,this)"></div>'
+      +'<div class="field"><label>'+esc(t('Date'))+'</label><input type="text" value="'+escAttr(c.date)+'" oninput="updatePdfDraftItem(\'certifications\','+i+',\'date\',this.value,this)"></div>'
     +'</div></div>').join('');
 
   const projCardsHtml = d.projects.map((p,i)=>'<div class="item-card">'
     +'<div class="item-card-label">'+esc(t('Projet'))+' '+(i+1)+'</div>'
     +'<div class="card-actions"><button type="button" class="btn-icon del" onclick="removePdfDraftItem(\'projects\','+i+')" aria-label="'+escAttr(t('Supprimer'))+'">'+ICO.close+'</button></div>'
     +'<div class="form-grid-2">'
-      +'<div class="field"><label>'+esc(t('Nom du projet'))+'</label><input type="text" value="'+escAttr(p.nom)+'" oninput="updatePdfDraftItem(\'projects\','+i+',\'nom\',this.value)"></div>'
-      +'<div class="field"><label>'+esc(t('Technologies / outils'))+'</label><input type="text" value="'+escAttr(p.technologies)+'" oninput="updatePdfDraftItem(\'projects\','+i+',\'technologies\',this.value)"></div>'
-      +'<div class="field span-2"><label>'+esc(t('Contexte / description'))+'</label><input type="text" value="'+escAttr(p.contexte)+'" oninput="updatePdfDraftItem(\'projects\','+i+',\'contexte\',this.value)"></div>'
-      +'<div class="field span-2"><label>'+esc(t('Description / réalisations'))+'</label><textarea oninput="updatePdfDraftItem(\'projects\','+i+',\'realisations\',this.value)">'+esc(p.realisations)+'</textarea></div>'
-      +'<div class="field span-2"><label>'+esc(t('Résultats (optionnel)'))+'</label><input type="text" value="'+escAttr(p.resultats)+'" oninput="updatePdfDraftItem(\'projects\','+i+',\'resultats\',this.value)"></div>'
+      +'<div class="field"><label>'+esc(t('Nom du projet'))+'</label><input type="text" value="'+escAttr(p.nom)+'" oninput="updatePdfDraftItem(\'projects\','+i+',\'nom\',this.value,this)"></div>'
+      +'<div class="field"><label>'+esc(t('Technologies / outils'))+'</label><input type="text" value="'+escAttr(p.technologies)+'" oninput="updatePdfDraftItem(\'projects\','+i+',\'technologies\',this.value,this)"></div>'
+      +'<div class="field span-2"><label>'+esc(t('Contexte / description'))+'</label><input type="text" value="'+escAttr(p.contexte)+'" oninput="updatePdfDraftItem(\'projects\','+i+',\'contexte\',this.value,this)"></div>'
+      +'<div class="field span-2"><label>'+esc(t('Description / réalisations'))+'</label><textarea oninput="updatePdfDraftItem(\'projects\','+i+',\'realisations\',this.value,this)">'+esc(p.realisations)+'</textarea></div>'
+      +'<div class="field span-2"><label>'+esc(t('Résultats (optionnel)'))+'</label><input type="text" value="'+escAttr(p.resultats)+'" oninput="updatePdfDraftItem(\'projects\','+i+',\'resultats\',this.value,this)"></div>'
     +'</div></div>').join('');
 
   const customCardsHtml = (d.customSections||[]).map((cs,i)=>'<div class="item-card">'
@@ -8819,12 +9779,16 @@ function renderPdfReviewScreen(){
       +'<div class="field span-2"><label>'+esc(t('Contenu de la section'))+'</label><textarea oninput="updatePdfDraftCustom('+i+',\'content\',this.value)">'+esc(cs.content)+'</textarea></div>'
     +'</div></div>').join('');
 
+  const expSecConf = (!d.experiences.length) ? 'low' : ((expMetaList.every(m=>!(m.issues&&m.issues.length))) ? 'high' : 'medium');
+  const eduSecConf = (!d.education.length) ? 'low' : ((eduMetaList.every(m=>!(m.issues&&m.issues.length))) ? 'high' : 'medium');
+
   host.innerHTML =
     '<div class="pdf-conf-banner">'
       +'<div class="pdf-conf-top">'
         +'<span style="font-size:.82rem;font-weight:700;">'+esc(t("Résumé de l'extraction"))+'</span>'
         +'<div class="pdf-conf-badges">'+confBadgeHtml(res.overallConfidence)+'</div>'
       +'</div>'
+      +warningsHtml
       +uncertainHtml
     +'</div>'
 
@@ -8862,13 +9826,13 @@ function renderPdfReviewScreen(){
       +'</div>'
 
       +'<div class="pdf-rev-sec">'
-        +'<div class="pdf-rev-sec-head"><span class="pdf-rev-sec-title">'+esc(t('3. Expériences professionnelles'))+' ('+d.experiences.length+')</span>'+confBadgeHtml(d.experiences.length?'high':'low')+'</div>'
+        +'<div class="pdf-rev-sec-head"><span class="pdf-rev-sec-title">'+esc(t('3. Expériences professionnelles'))+' ('+d.experiences.length+')</span>'+confBadgeHtml(expSecConf)+'</div>'
         +'<div>'+expCardsHtml+'</div>'
         +'<button type="button" class="btn-append" onclick="addPdfDraftItem(\'experiences\')">'+esc(t('+ Ajouter une expérience'))+'</button>'
       +'</div>'
 
       +'<div class="pdf-rev-sec">'
-        +'<div class="pdf-rev-sec-head"><span class="pdf-rev-sec-title">'+esc(t('4. Formation'))+' ('+d.education.length+')</span>'+confBadgeHtml(d.education.length?'high':'low')+'</div>'
+        +'<div class="pdf-rev-sec-head"><span class="pdf-rev-sec-title">'+esc(t('4. Formation'))+' ('+d.education.length+')</span>'+confBadgeHtml(eduSecConf)+'</div>'
         +'<div>'+eduCardsHtml+'</div>'
         +'<button type="button" class="btn-append" onclick="addPdfDraftItem(\'education\')">'+esc(t('+ Ajouter une formation'))+'</button>'
       +'</div>'
@@ -8914,35 +9878,167 @@ function setPdfImportMode(mode){
   renderPdfReviewScreen();
 }
 
-function updatePdfDraftPersonal(key, val){
+function updatePdfDraftPersonal(key, val, el){
   if(!_pdfDraftCv) return;
   _pdfDraftCv.personal[key] = val;
   if(OPTIONAL_KEYS.indexOf(key)>=0) _pdfDraftCv.optionalEnabled[key] = !!String(val||'').trim();
+  if(el && el.closest){
+    const wrap = el.closest('.field');
+    if(wrap){
+      const trimmed = String(val||'').trim();
+      if(trimmed){
+        wrap.classList.remove('low-conf','med-conf');
+      } else if(['prenom','nom','jobTitle','email','telephone','ville'].indexOf(key)>=0){
+        wrap.classList.remove('med-conf');
+        wrap.classList.add('low-conf');
+      }
+    }
+  }
 }
 
-function updatePdfDraftItem(sec, idx, key, val){
+function updatePdfDraftItem(sec, idx, key, val, el){
   if(!_pdfDraftCv || !_pdfDraftCv[sec] || !_pdfDraftCv[sec][idx]) return;
   _pdfDraftCv[sec][idx][key] = val;
+  const metaList = _pdfExtractionResult && (sec==='experiences' ? _pdfExtractionResult.experienceMeta : (sec==='education' ? _pdfExtractionResult.educationMeta : null));
+  const meta = metaList && metaList[idx];
+  const trimmed = typeof val === 'string' ? val.trim() : val;
+  if(meta && meta.confidence){
+    if(key==='poste' || key==='entreprise' || key==='diplome' || key==='etablissement'){
+      meta.confidence[key] = trimmed ? 'high' : 'low';
+    } else if(key==='dateDebut' || key==='dateFin' || key==='current'){
+      const item = _pdfDraftCv[sec][idx];
+      meta.confidence.dates = (item.dateDebut || item.dateFin || item.current) ? 'high' : 'low';
+    }
+  }
+  if(el && el.closest){
+    const wrap = el.closest('.field');
+    if(wrap){
+      if(trimmed){
+        wrap.classList.remove('low-conf','med-conf');
+      } else if(['poste','entreprise','diplome','etablissement','dateDebut'].indexOf(key)>=0){
+        wrap.classList.remove('med-conf');
+        wrap.classList.add('low-conf');
+      }
+    }
+  }
 }
 
 function addPdfDraftItem(sec){
   if(!_pdfDraftCv || !SECTION_CONFIG[sec]) return;
   _pdfDraftCv[sec].push(SECTION_CONFIG[sec].itemTemplate());
+  if(_pdfExtractionResult){
+    if(sec==='experiences'){
+      if(!_pdfExtractionResult.experienceMeta) _pdfExtractionResult.experienceMeta = [];
+      _pdfExtractionResult.experienceMeta.push({ confidence:{poste:'low',entreprise:'low',dates:'low'}, issues:[], issueMessages:[], sourceText:'', suggestedSection:null });
+    } else if(sec==='education'){
+      if(!_pdfExtractionResult.educationMeta) _pdfExtractionResult.educationMeta = [];
+      _pdfExtractionResult.educationMeta.push({ confidence:{diplome:'low',etablissement:'low',dates:'low'}, issues:[], issueMessages:[], sourceText:'', suggestedSection:null });
+    }
+  }
   renderPdfReviewScreen();
 }
 
 function removePdfDraftItem(sec, idx){
   if(!_pdfDraftCv || !_pdfDraftCv[sec]) return;
   _pdfDraftCv[sec].splice(idx, 1);
+  if(_pdfExtractionResult){
+    if(sec==='experiences' && _pdfExtractionResult.experienceMeta) _pdfExtractionResult.experienceMeta.splice(idx, 1);
+    if(sec==='education' && _pdfExtractionResult.educationMeta) _pdfExtractionResult.educationMeta.splice(idx, 1);
+  }
   renderPdfReviewScreen();
 }
 
-function reclassifyPdfDraftExp(idx, targetSec){
-  if(!_pdfDraftCv || !_pdfDraftCv.experiences[idx]) return;
-  const e = _pdfDraftCv.experiences.splice(idx, 1)[0];
-  if(targetSec==='projects'){
+function swapPdfDraftPrimaryFields(sec, idx){
+  if(!_pdfDraftCv || !_pdfDraftCv[sec] || !_pdfDraftCv[sec][idx]) return;
+  const item = _pdfDraftCv[sec][idx];
+  const metaList = _pdfExtractionResult && (sec==='experiences' ? _pdfExtractionResult.experienceMeta : (sec==='education' ? _pdfExtractionResult.educationMeta : null));
+  const meta = metaList && metaList[idx];
+  if(sec==='experiences'){
+    const tmp = item.poste;
+    item.poste = item.entreprise;
+    item.entreprise = tmp;
+    if(meta && meta.confidence){
+      const tmpC = meta.confidence.poste;
+      meta.confidence.poste = meta.confidence.entreprise;
+      meta.confidence.entreprise = tmpC;
+    }
+  } else if(sec==='education'){
+    const tmp = item.diplome;
+    item.diplome = item.etablissement;
+    item.etablissement = tmp;
+    if(meta && meta.confidence){
+      const tmpC = meta.confidence.diplome;
+      meta.confidence.diplome = meta.confidence.etablissement;
+      meta.confidence.etablissement = tmpC;
+    }
+  }
+  if(meta){
+    meta.issues = (meta.issues||[]).filter(x=>x!=='ambiguous_entity_order');
+    meta.issueMessages = (meta.issueMessages||[]).filter(m=>!/invers|ordre|ambig|swap/i.test(m));
+  }
+  renderPdfReviewScreen();
+}
+
+function movePdfDraftEntry(fromSec, idx, targetSec){
+  if(!_pdfDraftCv || !_pdfDraftCv[fromSec] || !_pdfDraftCv[fromSec][idx]) return;
+  if(fromSec === targetSec) return;
+  const e = _pdfDraftCv[fromSec].splice(idx, 1)[0];
+  let movedMeta = null;
+  if(_pdfExtractionResult){
+    if(fromSec==='experiences' && _pdfExtractionResult.experienceMeta){
+      movedMeta = _pdfExtractionResult.experienceMeta.splice(idx, 1)[0] || null;
+    } else if(fromSec==='education' && _pdfExtractionResult.educationMeta){
+      movedMeta = _pdfExtractionResult.educationMeta.splice(idx, 1)[0] || null;
+    }
+  }
+  const primary = fromSec==='experiences' ? (e.poste || '') : (e.diplome || '');
+  const secondary = fromSec==='experiences' ? (e.entreprise || '') : (e.etablissement || '');
+  if(targetSec==='education'){
+    _pdfDraftCv.education.push({
+      diplome: primary,
+      etablissement: secondary,
+      ville: e.ville || '',
+      dateDebut: e.dateDebut || '',
+      dateFin: e.dateFin || '',
+      specialisation: '',
+      mention: '',
+      description: e.description || ''
+    });
+    if(_pdfExtractionResult){
+      if(!_pdfExtractionResult.educationMeta) _pdfExtractionResult.educationMeta = [];
+      const mc = (movedMeta && movedMeta.confidence) || {};
+      _pdfExtractionResult.educationMeta.push({
+        confidence: { diplome: primary ? (mc.poste||'high') : 'low', etablissement: secondary ? (mc.entreprise||'high') : 'low', dates: mc.dates || ((e.dateDebut||e.dateFin)?'high':'low') },
+        issues: [],
+        issueMessages: [],
+        sourceText: (movedMeta && movedMeta.sourceText) || '',
+        suggestedSection: null
+      });
+    }
+  } else if(targetSec==='experiences'){
+    _pdfDraftCv.experiences.push({
+      poste: primary,
+      entreprise: secondary,
+      ville: e.ville || '',
+      dateDebut: e.dateDebut || '',
+      dateFin: e.dateFin || '',
+      current: false,
+      description: [e.specialisation, e.mention, e.description].filter(Boolean).join('\n')
+    });
+    if(_pdfExtractionResult){
+      if(!_pdfExtractionResult.experienceMeta) _pdfExtractionResult.experienceMeta = [];
+      const mc = (movedMeta && movedMeta.confidence) || {};
+      _pdfExtractionResult.experienceMeta.push({
+        confidence: { poste: primary ? (mc.diplome||'high') : 'low', entreprise: secondary ? (mc.etablissement||'high') : 'low', dates: mc.dates || ((e.dateDebut||e.dateFin)?'high':'low') },
+        issues: [],
+        issueMessages: [],
+        sourceText: (movedMeta && movedMeta.sourceText) || '',
+        suggestedSection: null
+      });
+    }
+  } else if(targetSec==='projects'){
     _pdfDraftCv.projects.push({
-      nom: [e.poste, e.entreprise].filter(Boolean).join(' — '),
+      nom: [primary, secondary].filter(Boolean).join(' — '),
       contexte: formatDateRange(e.dateDebut, e.dateFin, e.current),
       technologies: '',
       realisations: e.description || '',
@@ -8951,8 +10047,8 @@ function reclassifyPdfDraftExp(idx, targetSec){
     });
   } else if(targetSec==='activities'){
     _pdfDraftCv.activities.push({
-      fonction: e.poste || '',
-      organisation: e.entreprise || '',
+      fonction: primary,
+      organisation: secondary,
       ville: e.ville || '',
       dateDebut: e.dateDebut || '',
       dateFin: e.dateFin || '',
@@ -8960,6 +10056,10 @@ function reclassifyPdfDraftExp(idx, targetSec){
     });
   }
   renderPdfReviewScreen();
+}
+
+function reclassifyPdfDraftExp(idx, targetSec){
+  movePdfDraftEntry('experiences', idx, targetSec);
 }
 
 function updatePdfDraftList(cat, rawVal){

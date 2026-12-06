@@ -27,6 +27,10 @@ import {
   measurePdfTextWidth,
   wrapPdfTextLines,
   wrapPdfLabelValLines,
+  extractPdfTextNativeFromBytes,
+  extractDateInfo,
+  scoreLineSemantics,
+  classifyPdfHeading,
 } from './cvEngine';
 
 test('backward compatibility: sanitizes legacy v1/v2 CV data without losing fields', () => {
@@ -1122,6 +1126,358 @@ test('PDF WinAnsi width table and line wrapping: interests line fits on 1 line i
     assert.ok(measurePdfTextWidth(ln, 'F1', 8.3) <= 180 + 0.01);
   });
 });
+
+test('PDF Importer Intelligence 1-5: handles Title Case company above position, position above company, same-line delimiters (— | at chez @), institution above degree, and degree above institution', () => {
+  // Case 1 & 2: Title Case without ALL-CAPS — company above title AND title above company in same CV
+  const expText = `
+Marie Lefèvre
+Data Product Manager
+Paris, France | 06 22 33 44 55 | marie.lefevre@mail.fr
+
+EXPÉRIENCES PROFESSIONNELLES
+Doctolib, Paris
+Senior Product Manager — 03/2023 – Présent
+• Piloté la feuille de route analytique pour 12 000 praticiens.
+
+Product Owner Data
+BlaBlaCar — Lyon
+09/2020 – 02/2023
+• Coordonné 3 squads data sur le tracking temps réel.
+
+Software Engineer at Stripe, Dublin — 2019 – 2020
+• Construit des API de paiement résilientes.
+
+Consultante BI chez Capgemini | Paris — 2018 – 2019
+• Déployé Power BI pour 8 filiales.
+
+Data Analyst @ Qonto — Paris — 2017 – 2018
+• Automatisé le reporting financier.
+
+FORMATION
+Université Paris-Saclay, Orsay
+Master 2 Intelligence Artificielle
+2016 – 2018
+Mention Très Bien
+
+Bachelor of Science in Computer Science — University of Manchester, Manchester — 2013 – 2016
+First Class Honours
+`;
+
+  const parsed = parseExtractedCvText(expText);
+  assert.equal(parsed.cv.personal.prenom, 'Marie');
+  assert.equal(parsed.cv.personal.nom, 'Lefèvre');
+
+  // Experiences: Title Case company above role + role above company + at/chez/@ same-line
+  assert.equal(parsed.cv.experiences.length, 5);
+
+  // 1. Doctolib above Senior Product Manager
+  assert.equal(parsed.cv.experiences[0].poste, 'Senior Product Manager');
+  assert.equal(parsed.cv.experiences[0].entreprise, 'Doctolib');
+  assert.equal(parsed.cv.experiences[0].ville, 'Paris');
+  assert.equal(parsed.cv.experiences[0].current, true);
+
+  // 2. Product Owner Data above BlaBlaCar
+  assert.equal(parsed.cv.experiences[1].poste, 'Product Owner Data');
+  assert.equal(parsed.cv.experiences[1].entreprise, 'BlaBlaCar');
+  assert.equal(parsed.cv.experiences[1].ville, 'Lyon');
+  assert.equal(parsed.cv.experiences[1].dateDebut, '09/2020');
+  assert.equal(parsed.cv.experiences[1].dateFin, '02/2023');
+
+  // 3. Same-line "at"
+  assert.equal(parsed.cv.experiences[2].poste, 'Software Engineer');
+  assert.equal(parsed.cv.experiences[2].entreprise, 'Stripe');
+  assert.equal(parsed.cv.experiences[2].ville, 'Dublin');
+
+  // 4. Same-line "chez"
+  assert.equal(parsed.cv.experiences[3].poste, 'Consultante BI');
+  assert.equal(parsed.cv.experiences[3].entreprise, 'Capgemini');
+  assert.equal(parsed.cv.experiences[3].ville, 'Paris');
+
+  // 5. Same-line "@"
+  assert.equal(parsed.cv.experiences[4].poste, 'Data Analyst');
+  assert.equal(parsed.cv.experiences[4].entreprise, 'Qonto');
+
+  // Education: Institution above degree AND degree above institution
+  assert.equal(parsed.cv.education.length, 2);
+  assert.equal(parsed.cv.education[0].diplome, 'Master 2 Intelligence Artificielle');
+  assert.equal(parsed.cv.education[0].etablissement, 'Université Paris-Saclay');
+  assert.equal(parsed.cv.education[0].ville, 'Orsay');
+  assert.equal(parsed.cv.education[0].mention, 'Mention Très Bien');
+
+  assert.equal(parsed.cv.education[1].diplome, 'Bachelor of Science in Computer Science');
+  assert.equal(parsed.cv.education[1].etablissement, 'University of Manchester');
+  assert.equal(parsed.cv.education[1].ville, 'Manchester');
+});
+
+test('PDF Importer Intelligence 6-9: right-aligned dates, date-first/separate-line blocks, full-height sidebar + Hybrid 2-col layouts, and reordered tables without headers', () => {
+  // Case 6 & 7: Right-aligned dates (±4px baseline) + date-above-entry & date-below-entry
+  const positionedItems = [
+    { str: 'LUCAS MOREAU', x: 45, y: 40, w: 140, fontSize: 16, isBold: true, page: 1 },
+    { str: 'Ingénieur Supply Chain', x: 45, y: 62, w: 130, fontSize: 11, page: 1 },
+    { str: 'lucas@supply.fr | 06 55 44 33 22 | Nantes, France', x: 45, y: 80, w: 260, fontSize: 9, page: 1 },
+
+    { str: 'EXPÉRIENCES PROFESSIONNELLES', x: 45, y: 120, w: 180, fontSize: 11, isBold: true, page: 1 },
+    // Entry 1: Title on left, right-aligned date at y=144 (vs 142)
+    { str: 'Schneider Electric', x: 45, y: 142, w: 110, fontSize: 10, isBold: true, page: 1 },
+    { str: 'Sept. 2022 – Présent', x: 430, y: 144, w: 115, fontSize: 9, page: 1 },
+    { str: 'Chef de Projet Logistique', x: 45, y: 158, w: 140, fontSize: 10, isItalic: true, page: 1 },
+    { str: '• Optimisé les flux entrepôt (-18 % de délais).', x: 45, y: 174, w: 250, fontSize: 9.5, page: 1 },
+
+    // Entry 2: Date on its OWN line ABOVE company + role
+    { str: '01/2020 – 08/2022', x: 45, y: 204, w: 95, fontSize: 9, page: 1 },
+    { str: 'Analyste Supply Chain', x: 45, y: 218, w: 125, fontSize: 10, isBold: true, page: 1 },
+    { str: 'Decathlon Logistics, Lille', x: 45, y: 232, w: 140, fontSize: 9.5, page: 1 },
+    { str: '• Piloté le réapprovisionnement de 35 magasins.', x: 45, y: 246, w: 240, fontSize: 9.5, page: 1 },
+  ];
+
+  const ordered1 = reconstructReadingOrderFromItems(positionedItems, 595.28);
+  assert.equal(ordered1.detectedLayout, 'single-column');
+  const parsed1 = parseExtractedCvText(ordered1.text, {
+    detectedLayout: ordered1.detectedLayout,
+    rows: ordered1.rows,
+  });
+  assert.equal(parsed1.cv.experiences.length, 2);
+  assert.equal(parsed1.cv.experiences[0].poste, 'Chef de Projet Logistique');
+  assert.equal(parsed1.cv.experiences[0].entreprise, 'Schneider Electric');
+  assert.equal(parsed1.cv.experiences[0].dateDebut, 'Sept. 2022');
+  assert.equal(parsed1.cv.experiences[0].current, true);
+  assert.equal(parsed1.cv.experiences[1].poste, 'Analyste Supply Chain');
+  assert.equal(parsed1.cv.experiences[1].entreprise, 'Decathlon Logistics');
+  assert.equal(parsed1.cv.experiences[1].ville, 'Lille');
+  assert.equal(parsed1.cv.experiences[1].dateDebut, '01/2020');
+  assert.equal(parsed1.cv.experiences[1].dateFin, '08/2022');
+
+  // Case 8a: Full-height sidebar with CONTACT heading on left & Name/Experience on right
+  const sidebarItems = [
+    // Left sidebar top (y=40..130)
+    { str: 'CONTACT', x: 36, y: 45, w: 60, fontSize: 10, isBold: true, page: 1 },
+    { str: 'emma.dupuis@uk.io', x: 36, y: 65, w: 110, fontSize: 9, page: 1 },
+    { str: '07 88 99 00 11', x: 36, y: 82, w: 90, fontSize: 9, page: 1 },
+    { str: 'Lyon, France', x: 36, y: 99, w: 75, fontSize: 9, page: 1 },
+    { str: 'COMPÉTENCES', x: 36, y: 150, w: 95, fontSize: 10, isBold: true, page: 1 },
+    { str: 'Python, SQL, Tableau', x: 36, y: 170, w: 120, fontSize: 9, page: 1 },
+    { str: 'LANGUES', x: 36, y: 215, w: 70, fontSize: 10, isBold: true, page: 1 },
+    { str: 'Anglais : C1', x: 36, y: 235, w: 80, fontSize: 9, page: 1 },
+
+    // Right main column starting at top (y=40)
+    { str: 'Emma Dupuis', x: 245, y: 45, w: 130, fontSize: 18, isBold: true, page: 1 },
+    { str: 'Business Analyst', x: 245, y: 70, w: 120, fontSize: 11, page: 1 },
+    { str: 'WORK EXPERIENCE', x: 245, y: 120, w: 130, fontSize: 11, isBold: true, page: 1 },
+    { str: 'Business Analyst — 2021 – Present', x: 245, y: 145, w: 190, fontSize: 10, page: 1 },
+    { str: 'FinTech Studio, London', x: 245, y: 162, w: 140, fontSize: 9.5, page: 1 },
+    { str: '• Built executive KPI dashboards.', x: 245, y: 180, w: 190, fontSize: 9.5, page: 1 },
+    { str: 'EDUCATION', x: 245, y: 225, w: 90, fontSize: 11, isBold: true, page: 1 },
+    { str: 'Imperial College London', x: 245, y: 248, w: 150, fontSize: 10, page: 1 },
+    { str: 'MSc Business Analytics — 2019 – 2020', x: 245, y: 265, w: 190, fontSize: 9.5, page: 1 },
+  ];
+  const sidebarOrdered = reconstructReadingOrderFromItems(sidebarItems, 595.28);
+  assert.equal(sidebarOrdered.detectedLayout, 'two-column');
+  const sidebarParsed = parseExtractedCvText(sidebarOrdered.text, {
+    detectedLayout: sidebarOrdered.detectedLayout,
+    rows: sidebarOrdered.rows,
+  });
+  assert.equal(sidebarParsed.cv.personal.prenom, 'Emma');
+  assert.equal(sidebarParsed.cv.personal.nom, 'Dupuis');
+  assert.equal(sidebarParsed.cv.personal.email, 'emma.dupuis@uk.io');
+  assert.equal(sidebarParsed.cv.experiences[0].poste, 'Business Analyst');
+  assert.equal(sidebarParsed.cv.education[0].diplome, 'MSc Business Analytics');
+
+  // Case 8b: Hybrid Compact layout (full-width top + 2-column bottom)
+  const hybridItems = [
+    { str: 'PAUL MERCIER', x: 45, y: 38, w: 140, fontSize: 16, page: 1 },
+    { str: 'Product Designer', x: 45, y: 58, w: 120, fontSize: 11, page: 1 },
+    { str: 'paul@design.fr | Paris, France', x: 45, y: 76, w: 180, fontSize: 9, page: 1 },
+    { str: 'EXPÉRIENCES PROFESSIONNELLES', x: 45, y: 115, w: 200, fontSize: 11, page: 1 },
+    { str: 'UX Designer Senior — 02/2021 – Présent', x: 45, y: 138, w: 320, fontSize: 10, page: 1 },
+    { str: 'Studio K, Paris — Refonte mobile iOS et Android pour 2M d’utilisateurs.', x: 45, y: 156, w: 420, fontSize: 9.5, page: 1 },
+    // Bottom 2 columns starting at y=220
+    { str: 'COMPÉTENCES', x: 45, y: 220, w: 100, fontSize: 10, page: 1 },
+    { str: 'Figma, Sketch, Design Systems', x: 45, y: 242, w: 160, fontSize: 9, page: 1 },
+    { str: 'Qualités : Créativité, Empathie', x: 45, y: 260, w: 160, fontSize: 9, page: 1 },
+    { str: 'LANGUES', x: 310, y: 220, w: 70, fontSize: 10, page: 1 },
+    { str: 'Français : Langue maternelle', x: 310, y: 242, w: 150, fontSize: 9, page: 1 },
+    { str: 'Anglais : C1 (IELTS 7.5)', x: 310, y: 260, w: 140, fontSize: 9, page: 1 },
+    { str: 'CENTRES D’INTÉRÊT', x: 310, y: 290, w: 110, fontSize: 10, page: 1 },
+    { str: 'Typographie, Photographie', x: 310, y: 310, w: 140, fontSize: 9, page: 1 },
+  ];
+  const hybridOrdered = reconstructReadingOrderFromItems(hybridItems, 595.28);
+  assert.equal(hybridOrdered.detectedLayout, 'two-column');
+  const hybridParsed = parseExtractedCvText(hybridOrdered.text, {
+    detectedLayout: hybridOrdered.detectedLayout,
+    rows: hybridOrdered.rows,
+  });
+  assert.equal(hybridParsed.cv.experiences[0].poste, 'UX Designer Senior');
+  assert.ok(hybridParsed.cv.skills.tools.includes('Figma'));
+  assert.equal(hybridParsed.cv.languages.length, 2);
+  assert.ok(hybridParsed.cv.interests.includes('Typographie'));
+
+  // Case 9: Table-based layout WITH REORDERED COLUMNS (Dates | Company | Role | Description) AND table WITHOUT column headers
+  const reorderedTable = `
+Claire Bernard
+claire.bernard@corp.fr | 06 12 12 12 12 | Toulouse, France
+
+EXPÉRIENCES PROFESSIONNELLES
+Dates | Entreprise | Poste | Missions
+09/2021 - 08/2024 | Airbus Solutions | Ingénieure Systèmes | Architecture avionique et tests d'intégration
+01/2019 - 08/2021 | Thales | Développeuse Embarquée | Développement C++ temps réel
+
+FORMATION
+Université Paul Sabatier | Master Systèmes Embarqués | 2016 - 2018 | Mention Bien
+INSA Toulouse | Classe Préparatoire | 2014 - 2016 | Mention Assez Bien
+`;
+  const tableParsed = parseExtractedCvText(reorderedTable, { detectedLayout: 'table-heavy' });
+  assert.equal(tableParsed.cv.experiences.length, 2);
+  assert.equal(tableParsed.cv.experiences[0].poste, 'Ingénieure Systèmes');
+  assert.equal(tableParsed.cv.experiences[0].entreprise, 'Airbus Solutions');
+  assert.equal(tableParsed.cv.experiences[0].dateDebut, '09/2021');
+  assert.equal(tableParsed.cv.experiences[0].dateFin, '08/2024');
+  assert.ok(tableParsed.cv.experiences[0].description.includes('Architecture avionique'));
+
+  // Headerless table in education correctly separates degree vs institution
+  assert.equal(tableParsed.cv.education.length, 2);
+  assert.equal(tableParsed.cv.education[0].diplome, 'Master Systèmes Embarqués');
+  assert.equal(tableParsed.cv.education[0].etablissement, 'Université Paul Sabatier');
+  assert.equal(tableParsed.cv.education[0].mention, 'Mention Bien');
+});
+
+test('PDF Importer Intelligence 10-15: multilingual dates, ongoing markers, missing dates isolation, validation/misplaced warnings, real Tf PDF binary stream, and scanned OCR trigger', async () => {
+  // Case 10 & 12: Date engine direct checks
+  const dShared = extractDateInfo('Stage Ingénieur — Septembre - Décembre 2024');
+  assert.ok(dShared);
+  assert.equal(dShared.dateDebut, 'Septembre 2024');
+  assert.equal(dShared.dateFin, 'Décembre 2024');
+
+  const dDepuis = extractDateInfo('Tech Lead | Depuis septembre 2024');
+  assert.ok(dDepuis);
+  assert.equal(dDepuis.dateDebut, 'septembre 2024');
+  assert.equal(dDepuis.current, true);
+
+  const dSince = extractDateInfo('Principal Architect — Since 01/2023');
+  assert.ok(dSince);
+  assert.equal(dSince.dateDebut, '01/2023');
+  assert.equal(dSince.current, true);
+
+  const dFullDay = extractDateInfo('15/09/2024 – 30/06/2026');
+  assert.ok(dFullDay);
+  assert.equal(dFullDay.dateDebut, '15/09/2024');
+  assert.equal(dFullDay.dateFin, '30/06/2026');
+
+  const dSeason = extractDateInfo('Stage — Été 2024');
+  assert.ok(dSeason);
+  assert.equal(dSeason.isUnnormalized, true);
+  assert.equal(dSeason.rawDateText, 'Été 2024');
+
+  // Case 11, 13 & 14: Multiple entries + Missing dates (no stealing) + Validation issues (institution in experience, isolated institution, description in org)
+  const messyCv = `
+Hugo Laurent
+Ingénieur Logiciel
+hugo.laurent@dev.fr | 06 99 88 77 66 | Bordeaux, France
+
+WORK EXPERIENCE
+Senior Software Engineer — Since January 2023
+DataWave Solutions, Paris
+• Designed distributed microservices in Go and Kafka.
+
+Frontend Developer
+• Maintained internal design system components.
+
+Université de Bordeaux
+Master Informatique
+2018 - 2020
+
+EDUCATION
+EPITECH Paris
+`;
+  const messyParsed = parseExtractedCvText(messyCv);
+  assert.equal(messyParsed.cv.experiences.length, 3);
+  // Entry 1: ongoing
+  assert.equal(messyParsed.cv.experiences[0].poste, 'Senior Software Engineer');
+  assert.equal(messyParsed.cv.experiences[0].entreprise, 'DataWave Solutions');
+  assert.equal(messyParsed.cv.experiences[0].current, true);
+  assert.equal(messyParsed.cv.experiences[0].dateDebut, 'January 2023');
+
+  // Entry 2: missing dates -> does NOT steal "2018 - 2020" from Entry 3!
+  assert.equal(messyParsed.cv.experiences[1].poste, 'Frontend Developer');
+  assert.equal(messyParsed.cv.experiences[1].dateDebut, '');
+  assert.equal(messyParsed.cv.experiences[1].dateFin, '');
+  assert.ok(messyParsed.experienceMeta?.[1].issues.includes('missing_dates'));
+  assert.equal(messyParsed.experienceMeta?.[1].confidence.dates, 'low');
+
+  // Entry 3: institution + degree wrongly placed under WORK EXPERIENCE -> flagged + suggestedSection = 'education'
+  assert.ok(messyParsed.experienceMeta?.[2].issues.includes('possible_institution_in_experience'));
+  assert.equal(messyParsed.experienceMeta?.[2].suggestedSection, 'education');
+
+  // Education: isolated institution flagged
+  assert.equal(messyParsed.cv.education.length, 1);
+  assert.equal(messyParsed.cv.education[0].etablissement, 'EPITECH Paris');
+  assert.ok(messyParsed.educationMeta?.[0].issues.includes('isolated_institution'));
+
+  // Semantic helper sanity check
+  const univSc = scoreLineSemantics('Université Paris-Saclay');
+  assert.ok(univSc.institution > univSc.degree);
+  assert.equal(classifyPdfHeading('CONTACT').type, 'contact');
+
+  // Real PDF binary stream with /F2 (Bold) and /F3 (Italic) resource mappings
+  const stream = `BT /F2 17 Tf 45 780 Td (SOPHIE DUPUIS) Tj ET
+BT /F1 11 Tf 45 760 Td (Consultante Cybers\\351curit\\351) Tj ET
+BT /F1 9 Tf 45 742 Td (sophie.dupuis@sec.fr \\225 06 01 02 03 04 \\225 Paris, France) Tj ET
+BT /F2 11 Tf 45 710 Td (EXP\\311RIENCES PROFESSIONNELLES) Tj ET
+BT /F2 10 Tf 45 690 Td (Orange Cyberdefense) Tj ET
+BT /F3 10 Tf 45 675 Td (Analyste SOC Senior) Tj ET
+BT /F1 9 Tf 455 690 Td (04/2022 - En cours) Tj ET
+BT /F1 9 Tf 45 658 Td (\\225 Supervis\\351 la d\\351tection d'incidents sur 15 grands comptes.) Tj ET`;
+
+  const realPdf = `%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R >> >> /Contents 4 0 R >> endobj
+4 0 obj << /Length ${stream.length} >>
+stream
+${stream}
+endstream
+endobj
+5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+6 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj
+7 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique >> endobj
+trailer << /Size 8 /Root 1 0 R >>
+%%EOF`;
+
+  const binRes = await extractPdfTextNativeFromBytes(new TextEncoder().encode(realPdf));
+  assert.equal(binRes.error, undefined);
+  const boldOrg = binRes.items.find((it) => it.str.includes('Orange Cyberdefense'));
+  const italicRole = binRes.items.find((it) => it.str.includes('Analyste SOC Senior'));
+  assert.equal(boldOrg?.isBold, true);
+  assert.equal(italicRole?.isItalic, true);
+
+  const binOrdered = reconstructReadingOrderFromItems(binRes.items, 595.28);
+  const binParsed = parseExtractedCvText(binOrdered.text, {
+    rows: binOrdered.rows,
+    detectedLayout: binOrdered.detectedLayout,
+  });
+  assert.equal(binParsed.cv.experiences.length, 1);
+  assert.equal(binParsed.cv.experiences[0].poste, 'Analyste SOC Senior');
+  assert.equal(binParsed.cv.experiences[0].entreprise, 'Orange Cyberdefense');
+  assert.equal(binParsed.cv.experiences[0].current, true);
+
+  // Case 15: Scanned PDF triggers OCR fallback flag cleanly without errors
+  const scannedPdf = `%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Contents 4 0 R >> endobj
+4 0 obj << /Length 12 >>
+stream
+q /Im1 Do Q
+endstream
+endobj
+trailer << /Size 5 /Root 1 0 R >>
+%%EOF`;
+  const scannedBin = await extractPdfTextNativeFromBytes(new TextEncoder().encode(scannedPdf));
+  assert.equal(scannedBin.items.length, 0);
+  const scannedParsed = parseExtractedCvText('');
+  assert.equal(scannedParsed.isScanned, true);
+  assert.equal(scannedParsed.requiresOcr, true);
+});
+
 
 
 
