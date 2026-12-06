@@ -1043,7 +1043,13 @@ export function scoreLineSemantics(
   if (ROLE_NOUN_RE.test(clean)) {
     scores.role += 7;
     if (ROLE_MODIFIER_RE.test(clean)) scores.role += 2;
-  } else if (ROLE_MODIFIER_RE.test(clean) && wordCount <= 6 && !ORG_LEGAL_RE.test(clean)) {
+  } else if (
+    ROLE_MODIFIER_RE.test(clean) &&
+    wordCount <= 6 &&
+    !ORG_LEGAL_RE.test(clean) &&
+    scores.degree === 0 &&
+    scores.institution === 0
+  ) {
     scores.role += 3;
   }
 

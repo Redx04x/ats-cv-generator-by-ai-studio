@@ -1415,7 +1415,25 @@ EPITECH Paris
   // Semantic helper sanity check
   const univSc = scoreLineSemantics('Université Paris-Saclay');
   assert.ok(univSc.institution > univSc.degree);
+  const m2DataSc = scoreLineSemantics('Master 2 Data Science');
+  assert.ok(m2DataSc.degree >= 9);
+  assert.equal(m2DataSc.role, 0);
+  assert.ok(scoreLineSemantics('Data Scientist').role >= 7);
   assert.equal(classifyPdfHeading('CONTACT').type, 'contact');
+
+  const dataDegreeInExp = parseExtractedCvText(`
+Claire Moreau
+Data Analyst
+claire@moreau.fr | Paris
+
+EXPÉRIENCES PROFESSIONNELLES
+Université Paris-Saclay
+Master 2 Data Science
+2020 – 2022
+`);
+  assert.equal(dataDegreeInExp.cv.experiences.length, 1);
+  assert.ok(dataDegreeInExp.experienceMeta?.[0].issues.includes('possible_institution_in_experience'));
+  assert.equal(dataDegreeInExp.experienceMeta?.[0].suggestedSection, 'education');
 
   // Real PDF binary stream with /F2 (Bold) and /F3 (Italic) resource mappings
   const stream = `BT /F2 17 Tf 45 780 Td (SOPHIE DUPUIS) Tj ET
