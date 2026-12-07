@@ -1496,7 +1496,156 @@ trailer << /Size 5 /Root 1 0 R >>
   assert.equal(scannedParsed.requiresOcr, true);
 });
 
+test('Benchmark Regression Suite: control chars, asymmetric 2-col, feminine role/org disambiguation, inline prose year-ranges, specialisation+city, campus city, and wrapped multi-line table rows', async () => {
+  // 1. Undecoded CID control characters are stripped from native content streams
+  const cidStream = `BT /F1 10 Tf 45 780 Td (\\003\\004\\005) Tj ET
+BT /F1 10 Tf 45 760 Td (Valid Header Text) Tj ET`;
+  const cidPdf = `%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Contents 4 0 R >> endobj
+4 0 obj << /Length ${cidStream.length} >>
+stream
+${cidStream}
+endstream
+endobj
+trailer << /Size 5 /Root 1 0 R >>
+%%EOF`;
+  const cidRes = await extractPdfTextNativeFromBytes(new TextEncoder().encode(cidPdf));
+  assert.equal(cidRes.items.length, 1);
+  assert.equal(cidRes.items[0].str, 'Valid Header Text');
 
+  // 2. Asymmetric 35%/65% two-column layout with full-width header (x_left=40..209, x_right=224..542)
+  const asymItems = [
+    { str: 'OLIVER GRANT', x: 40, y: 57, w: 136, fontSize: 18, page: 1 },
+    { str: 'Cloud Infrastructure Architect', x: 40, y: 70, w: 122, fontSize: 9.5, page: 1 },
+    { str: 'oliver.grant@cloud.io | +44 7711 223344 | Manchester, UK', x: 40, y: 80, w: 233, fontSize: 9, page: 1 },
+    { str: 'EDUCATION', x: 40, y: 115, w: 59, fontSize: 10, page: 1 },
+    { str: 'MEng Systems Engineering', x: 40, y: 133, w: 125, fontSize: 9.5, page: 1 },
+    { str: 'Imperial College London', x: 40, y: 143, w: 103, fontSize: 9.5, page: 1 },
+    { str: '2013 - 2017', x: 40, y: 154, w: 47, fontSize: 8.8, page: 1 },
+    { str: 'SKILLS', x: 40, y: 172, w: 36, fontSize: 10, page: 1 },
+    { str: 'AWS, Terraform, Kubernetes', x: 40, y: 189, w: 140, fontSize: 9.5, page: 1 },
+    { str: 'WORK EXPERIENCE', x: 224, y: 115, w: 99, fontSize: 10, page: 1 },
+    { str: 'Principal Cloud Architect at CloudScale Ltd, Manchester', x: 224, y: 133, w: 254, fontSize: 9.5, page: 1 },
+    { str: 'Since 06/2022', x: 224, y: 143, w: 56, fontSize: 8.8, page: 1 },
+    { str: 'Designed multi-region AWS landing zones.', x: 235, y: 156, w: 200, fontSize: 9.5, page: 1 },
+  ];
+  const asymOrd = reconstructReadingOrderFromItems(asymItems, 595.28);
+  assert.equal(asymOrd.detectedLayout, 'two-column');
+  const asymParsed = parseExtractedCvText(asymOrd.text, {
+    detectedLayout: asymOrd.detectedLayout,
+    rows: asymOrd.rows,
+  });
+  assert.equal(asymParsed.cv.experiences.length, 1);
+  assert.equal(asymParsed.cv.experiences[0].poste, 'Principal Cloud Architect');
+  assert.equal(asymParsed.cv.experiences[0].entreprise, 'CloudScale Ltd');
+  assert.equal(asymParsed.cv.education.length, 1);
+  assert.equal(asymParsed.cv.education[0].diplome, 'MEng Systems Engineering');
+  assert.equal(asymParsed.cv.education[0].etablissement, 'Imperial College London');
 
+  // 3. Narrow-gap HTML table (~9-10pt between columns) + wrapped multi-line table rows with pending hyphenated date ranges
+  const wrappedTableItems = [
+    { str: 'Liam Carter', x: 49, y: 64, w: 95, fontSize: 17, page: 1 },
+    { str: 'Senior Data Engineer', x: 49, y: 80, w: 110, fontSize: 9.2, page: 1 },
+    { str: 'Dublin, Ireland | liam@data.io | +353 87 123 4567', x: 49, y: 92, w: 210, fontSize: 9, page: 1 },
+    { str: 'WORK EXPERIENCE', x: 49, y: 112, w: 115, fontSize: 10, page: 1 },
+    // Row 0 wrapped onto Row 1 (note "03/2022 -" ends with '-' across a wide column gap!)
+    { str: 'Senior Data', x: 53, y: 129, w: 51, fontSize: 9.2, page: 1 },
+    { str: 'Snowflake', x: 144, y: 129, w: 43, fontSize: 9.2, page: 1 },
+    { str: 'Dublin', x: 196, y: 129, w: 26, fontSize: 9.2, page: 1 },
+    { str: '03/2022 -', x: 231, y: 129, w: 39, fontSize: 9.2, page: 1 },
+    { str: 'Built real-time streaming ingestion pipelines in Kafka and', x: 310, y: 129, w: 229, fontSize: 9.2, page: 1 },
+    { str: 'Engineer', x: 53, y: 139.5, w: 38, fontSize: 9.2, page: 1 },
+    { str: 'Present', x: 231, y: 139.5, w: 32, fontSize: 9.2, page: 1 },
+    { str: 'Scala', x: 310, y: 139.5, w: 24, fontSize: 9.2, page: 1 },
+    // Row 2 wrapped onto Row 3
+    { str: 'Data Engineer', x: 53, y: 158, w: 60, fontSize: 9.2, page: 1 },
+    { str: 'Datadog', x: 144, y: 158, w: 35, fontSize: 9.2, page: 1 },
+    { str: 'Paris', x: 196, y: 158, w: 22, fontSize: 9.2, page: 1 },
+    { str: '05/2019 -', x: 231, y: 158, w: 39, fontSize: 9.2, page: 1 },
+    { str: 'Automated observability ETL workflows across 40', x: 310, y: 158, w: 205, fontSize: 9.2, page: 1 },
+    { str: '02/2022', x: 231, y: 168.5, w: 34, fontSize: 9.2, page: 1 },
+    { str: 'clusters', x: 310, y: 168.5, w: 33, fontSize: 9.2, page: 1 },
+    // Narrow 9.9pt gap table row with city ("Lille")
+    { str: 'EDUCATION', x: 49, y: 192, w: 62, fontSize: 10, page: 1 },
+    { str: '2015 - 2018', x: 53, y: 212, w: 49, fontSize: 9.2, page: 1 },
+    { str: "Diplôme d'Ingénieur", x: 136, y: 212, w: 81, fontSize: 9.2, page: 1 },
+    { str: 'Arts et Métiers ParisTech', x: 266, y: 212, w: 102, fontSize: 9.2, page: 1 },
+    { str: 'Lille', x: 425.7, y: 212, w: 16.3, fontSize: 9.2, page: 1 },
+    { str: 'Mention Bien', x: 451.9, y: 212, w: 54, fontSize: 9.2, page: 1 },
+  ];
+  const tblOrd = reconstructReadingOrderFromItems(wrappedTableItems, 595.28);
+  assert.equal(tblOrd.detectedLayout, 'table-heavy');
+  const tblParsed = parseExtractedCvText(tblOrd.text, {
+    detectedLayout: tblOrd.detectedLayout,
+    rows: tblOrd.rows,
+  });
+  assert.equal(tblParsed.cv.experiences.length, 2);
+  assert.equal(tblParsed.cv.experiences[0].poste, 'Senior Data Engineer');
+  assert.equal(tblParsed.cv.experiences[0].entreprise, 'Snowflake');
+  assert.equal(tblParsed.cv.experiences[0].ville, 'Dublin');
+  assert.equal(tblParsed.cv.experiences[0].dateDebut, '03/2022');
+  assert.equal(tblParsed.cv.experiences[0].current, true);
+  assert.equal(
+    tblParsed.cv.experiences[0].description,
+    'Built real-time streaming ingestion pipelines in Kafka and Scala'
+  );
+  assert.equal(tblParsed.cv.experiences[1].poste, 'Data Engineer');
+  assert.equal(tblParsed.cv.experiences[1].entreprise, 'Datadog');
+  assert.equal(tblParsed.cv.experiences[1].dateDebut, '05/2019');
+  assert.equal(tblParsed.cv.experiences[1].dateFin, '02/2022');
+  assert.equal(
+    tblParsed.cv.experiences[1].description,
+    'Automated observability ETL workflows across 40 clusters'
+  );
+  assert.equal(tblParsed.cv.education.length, 1);
+  assert.equal(tblParsed.cv.education[0].etablissement, 'Arts et Métiers ParisTech');
+  assert.equal(tblParsed.cv.education[0].ville, 'Lille');
+  assert.equal(tblParsed.cv.education[0].mention, 'Mention Bien');
 
+  // 4. Feminine French role + company containing "Engineering", prose embedded year range,
+  //    composite header split, Spécialisation detail row before trailing date, and campus city ("MIT, Cambridge")
+  const combinedEdgeCv = `
+CAMILLE LAURENT
+Ingénieure Systèmes Embarqués
+Lyon, France | 06 12 34 56 78 | camille@laurent.fr
 
+EXPÉRIENCES PROFESSIONNELLES
+Capgemini Engineering, Lyon | 03/2022 - Présent
+Ingénieure Systèmes Embarqués
+Piloté la migration cloud 2022-2023 vers Kubernetes sans interruption de service.
+
+FORMATION
+PhD in Machine Learning — ETH Zurich, Zurich
+Oct 2019 - Mar 2023
+MSc Applied Mathematics
+EPFL, Lausanne | 2017 - 2019
+KEDGE Business School — Talence
+Master Programme Grande École
+Spécialisation : Finance d'Entreprise
+2014 – 2017
+MIT , Cambridge
+Bachelor of Science in Electrical Engineering — 2010 - 2014
+`;
+  const edgeParsed = parseExtractedCvText(combinedEdgeCv);
+  assert.equal(edgeParsed.cv.experiences.length, 1);
+  assert.equal(edgeParsed.cv.experiences[0].poste, 'Ingénieure Systèmes Embarqués');
+  assert.equal(edgeParsed.cv.experiences[0].entreprise, 'Capgemini Engineering');
+  assert.equal(edgeParsed.cv.experiences[0].ville, 'Lyon');
+  assert.equal(edgeParsed.cv.experiences[0].dateDebut, '03/2022');
+  assert.equal(edgeParsed.cv.experiences[0].current, true);
+  assert.ok(edgeParsed.cv.experiences[0].description.includes('2022-2023'));
+
+  assert.equal(edgeParsed.cv.education.length, 4);
+  assert.equal(edgeParsed.cv.education[1].diplome, 'MSc Applied Mathematics');
+  assert.equal(edgeParsed.cv.education[1].etablissement, 'EPFL');
+  assert.equal(edgeParsed.cv.education[2].etablissement, 'KEDGE Business School');
+  assert.equal(edgeParsed.cv.education[2].ville, 'Talence');
+  assert.equal(edgeParsed.cv.education[2].specialisation, "Finance d'Entreprise");
+  assert.equal(edgeParsed.cv.education[2].dateDebut, '2014');
+  assert.equal(edgeParsed.cv.education[2].dateFin, '2017');
+  assert.equal(edgeParsed.cv.education[3].etablissement, 'MIT');
+  assert.equal(edgeParsed.cv.education[3].ville, 'Cambridge');
+  assert.equal(edgeParsed.cv.education[3].diplome, 'Bachelor of Science in Electrical Engineering');
+});

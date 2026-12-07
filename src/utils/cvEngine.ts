@@ -1322,6 +1322,7 @@ export function parsePdfContentStreamToItems(
       /\/([A-Za-z0-9_]+)\s+(-?\d+(?:\.\d+)?)\s+Tf|(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+Tm|(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(Td|TD)|(-?\d+(?:\.\d+)?)\s+TL|(T\*)|\[([\s\S]*?)\]\s*TJ|\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\)\s*(Tj|')|<([0-9A-Fa-f\s]+)>\s*Tj/g;
 
     const pushItem = (str: string) => {
+      if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(str)) return;
       const fInfo = fontMap[curFontName];
       const defaultBold = /^(F2|F5|F7|F8)$/i.test(curFontName);
       const defaultItalic = /^(F3|F6)$/i.test(curFontName);

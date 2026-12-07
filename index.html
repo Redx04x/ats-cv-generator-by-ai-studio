@@ -7553,9 +7553,16 @@ async function processPdfBytes(bytes, filename){
   }
 
   setPdfProgress(82, t('Extraction et analyse du CV en cours…'));
+  const countReadableAlnum = (items) => (items || []).reduce((acc, it) => {
+    const s = String((it && it.str) || '');
+    if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(s)) return acc;
+    const m = s.match(/[A-Za-zÀ-ÖØ-öø-ÿ0-9]/g);
+    return acc + (m ? m.length : 0);
+  }, 0);
   const pdfJsCount = (pdfJsRes && pdfJsRes.items) ? pdfJsRes.items.length : 0;
-  const nativeCount = (nativeRes && nativeRes.items) ? nativeRes.items.length : 0;
-  const useItems = (pdfJsCount >= nativeCount && pdfJsCount > 0) ? pdfJsRes.items : (nativeRes.items || []);
+  const pdfJsAlnum = countReadableAlnum(pdfJsRes && pdfJsRes.items);
+  const nativeAlnum = countReadableAlnum(nativeRes && nativeRes.items);
+  const useItems = (pdfJsCount > 0 && (pdfJsAlnum >= 15 || pdfJsAlnum >= nativeAlnum)) ? pdfJsRes.items : (nativeRes.items || []);
   const pageCount = (pdfJsRes && pdfJsRes.pageCount) ? pdfJsRes.pageCount : (nativeRes.pageCount || 1);
   const pageWidth = (pdfJsRes && pdfJsRes.pageWidth) ? pdfJsRes.pageWidth : 595.28;
 

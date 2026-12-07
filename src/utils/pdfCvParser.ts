@@ -431,10 +431,18 @@ function groupItemsIntoVisualRows(
       const prev = group[i - 1];
       const prevEnd = prev.x + (prev.w || prev.str.length * 4.5);
       const gap = group[i].x - prevEnd;
+      const fontSz = prev.fontSize || prev.h || 10;
+      const minColGap = Math.max(7.2, fontSz * 0.72);
+      const largeColGap = Math.max(14, fontSz * 1.4);
+      const isBareSep =
+        /^[|•·—–-]$/.test(prev.str.trim()) ||
+        /^[|•·—–-]$/.test(group[i].str.trim());
       const hasExistingSep =
-        /[|•·—–-]$/.test(prev.str.trim()) ||
-        /^[|•·—–-]/.test(group[i].str.trim());
-      if (gap > 16 && !hasExistingSep) {
+        isBareSep ||
+        (gap <= largeColGap &&
+          (/[|•·—–-]$/.test(prev.str.trim()) ||
+            /^[|•·—–-]/.test(group[i].str.trim())));
+      if (gap > minColGap && !hasExistingSep) {
         flushCell(curCellItems);
         curCellItems = [group[i]];
       } else {
@@ -518,15 +526,6 @@ export function reconstructReadingOrderFromItems(
 
   for (const p of sortedPages) {
     const pItems = byPage.get(p)!;
-    // Detect best vertical gutter split (default 0.46*W, or 0.36*W for sidebar CVs)
-    const candidateMids = [pageWidth * 0.46, pageWidth * 0.38];
-    let bestMidX = pageWidth * 0.46;
-    let bestSplit: {
-      isTwoCol: boolean;
-      splitY: number;
-      isFullHeightSidebar: boolean;
-    } = { isTwoCol: false, splitY: 0, isFullHeightSidebar: false };
-
     // First find overall first non-custom, non-contact heading
     let firstMainHeadingY = Infinity;
     for (const it of pItems) {
@@ -540,9 +539,42 @@ export function reconstructReadingOrderFromItems(
         ? Math.max(90, firstMainHeadingY - 6)
         : 110;
 
+    // Detect vertical gutter split dynamically from empty horizontal corridors plus fallback splits
+    const bodyRangeItems = pItems.filter((it) => it.y > headerCutoffY);
+    const intervalSrc = (bodyRangeItems.length >= 4 ? bodyRangeItems : pItems)
+      .map((it) => ({ s: it.x, e: it.x + (it.w || it.str.length * 4.5) }))
+      .filter((iv) => iv.e - iv.s < pageWidth * 0.55)
+      .sort((a, b) => a.s - b.s);
+    const mergedIntervals: Array<{ s: number; e: number }> = [];
+    for (const iv of intervalSrc) {
+      const last = mergedIntervals[mergedIntervals.length - 1];
+      if (last && iv.s <= last.e + 2) {
+        last.e = Math.max(last.e, iv.e);
+      } else {
+        mergedIntervals.push({ ...iv });
+      }
+    }
+    const candidateMids: number[] = [];
+    for (let mi = 1; mi < mergedIntervals.length; mi++) {
+      const gapW = mergedIntervals[mi].s - mergedIntervals[mi - 1].e;
+      const mid = (mergedIntervals[mi - 1].e + mergedIntervals[mi].s) / 2;
+      if (gapW >= 10 && mid >= pageWidth * 0.28 && mid <= pageWidth * 0.65) {
+        candidateMids.push(mid);
+      }
+    }
+    candidateMids.push(pageWidth * 0.46, pageWidth * 0.38);
+
+    let bestMidX = pageWidth * 0.46;
+    let bestSplit: {
+      isTwoCol: boolean;
+      splitY: number;
+      isFullHeightSidebar: boolean;
+    } = { isTwoCol: false, splitY: 0, isFullHeightSidebar: false };
+
     for (const midX of candidateMids) {
-      const gutterMin = midX - pageWidth * 0.08;
-      const gutterMax = midX + pageWidth * 0.08;
+      const gutterPad = 6;
+      const gutterMin = midX - gutterPad;
+      const gutterMax = midX + gutterPad;
 
       const analyzeBand = (bandItems: PdfPositionedTextItem[]) => {
         let leftCount = 0;
@@ -976,7 +1008,7 @@ const DEGREE_RE =
   /(?:^|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])(master(?:e|['’]s)?|msc|m\.sc\.?|mba|ma|m\.a\.?|ms|m\.s\.?|meng|licence|bachelor(?:['’]s)?|b\.?a\.?|b\.?s\.?|b\.?sc\.?|b\.?eng\.?|bba|doctorat(?:e)?|ph\.?d\.?|th[eè]se|thesis|dipl[oô]me|diploma|degree|bts|dut|but|deug|deust|baccalaur[eé]at|bac\s*\+?\s*\d?|a-levels|gcse|classe\s+pr[eé]paratoire|pr[eé]pa|cpge|programme\s+grande\s+[eé]cole|grande\s+[eé]cole|titre\s+rncp|rncp|m1|m2|l1|l2|l3|associate\s+degree|postgraduate|undergraduate|graduate\s+diploma|major\s+in|minor\s+in|sp[eé]cialisation|sp[eé]cialit[eé]|fili[eè]re)(?=$|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])/i;
 
 const ROLE_NOUN_RE =
-  /\b(ing[eé]nieur|engineer|d[eé]veloppeur|d[eé]veloppeuse|developer|programmer|programmeur|architecte|architect|chef(?:fe)?\s+de\s+projet|chef(?:fe)?\s+d['’][eé]quipe|project\s+manager|product\s+manager|product\s+owner|scrum\s+master|responsable|head\s+of|director|directeur|directrice|manager|team\s+lead|tech\s+lead|lead\b|supervisor|superviseur|coordinateur|coordinatrice|coordinator|consultant|consultante|advisor|conseiller|conseill[eè]re|analyste|analyst|scientist|researcher|chercheur|chercheuse|doctorant|stagiaire|intern|internship|trainee|alternant|alternante|apprenti|apprentie|apprentice|charg[eé]e?(?:\s+d['’]|de|\s+des)?|specialist|sp[eé]cialiste|expert|technicien|technicienne|technician|assistant|assistante|officer|executive|associate|representative|agent|contr[oô]leur|contr[oô]leuse|controller|auditeur|auditrice|auditor|comptable|accountant|designer|ux\b|ui\b|devops|sre\b|sysadmin|administrateur|administratrice|administrator|commercial|sales|business\s+developer|account\s+executive|recruteur|recruteuse|recruiter|r[eé]dacteur|r[eé]dactrice|writer|editor|professeur|teacher|lecturer|formateur|formatrice|trainer|m[eé]decin|infirmier|infirmi[eè]re|juriste|avocat|b[eé]n[eé]vole|volunteer|fondateur|fondatrice|founder|co-founder|cofondateur|ceo|cto|cfo|coo|cio|cmo|vp\b|vice\s+president|pr[eé]sident|operator|op[eé]rateur|logisticien|acheteur|buyer|planner|planificateur|tr[eé]sorier|treasurer|trader)\b/i;
+  /\b(ing[eé]nieure?|engineer|d[eé]veloppeur|d[eé]veloppeuse|developer|programmer|programmeur|architecte|architect|chef(?:fe)?\s+de\s+projet|chef(?:fe)?\s+d['’][eé]quipe|project\s+manager|product\s+manager|product\s+owner|scrum\s+master|responsable|head\s+of|director|directeur|directrice|manager|team\s+lead|tech\s+lead|lead\b|supervisor|superviseur|coordinateur|coordinatrice|coordinator|consultant|consultante|advisor|conseiller|conseill[eè]re|analyste|analyst|scientist|researcher|chercheur|chercheuse|doctorant|stagiaire|intern|internship|trainee|alternant|alternante|apprenti|apprentie|apprentice|charg[eé]e?(?:\s+d['’]|de|\s+des)?|specialist|sp[eé]cialiste|expert|technicien|technicienne|technician|assistant|assistante|officer|executive|associate|representative|agent|contr[oô]leur|contr[oô]leuse|controller|auditeur|auditrice|auditor|comptable|accountant|designer|ux\b|ui\b|devops|sre\b|sysadmin|administrateur|administratrice|administrator|commercial|sales|business\s+developer|account\s+executive|recruteur|recruteuse|recruiter|r[eé]dacteur|r[eé]dactrice|writer|editor|professeure?|teacher|lecturer|formateur|formatrice|trainer|m[eé]decin|infirmier|infirmi[eè]re|juriste|avocat|b[eé]n[eé]vole|volunteer|fondateur|fondatrice|founder|co-founder|cofondateur|docteure?|entrepreneure?|ceo|cto|cfo|coo|cio|cmo|vp\b|vice\s+president|pr[eé]sident|operator|op[eé]rateur|op[eé]ratrice|logisticienne?|acheteur|acheteuse|buyer|planner|planificateur|planificatrice|tr[eé]sorier|treasurer|trader)\b/i;
 
 const ROLE_MODIFIER_RE =
   /\b(senior|sr\.?|junior|jr\.?|confirm[eé]e?|principal|staff|stage|alternance|cdd|cdi|freelance|ind[eé]pendant|int[eé]rim|full[\s-]?stack|front[\s-]?end|back[\s-]?end|cloud|data|bi\b|qa\b|web|mobile|digital|marketing|rh\b|hr\b|supply\s+chain|logistique|financier|financ[iè]re)\b/i;
@@ -984,8 +1016,11 @@ const ROLE_MODIFIER_RE =
 const ORG_LEGAL_RE =
   /\b(sasu?|sarl|eurl|sa\b|sci\b|sca\b|gmbh|ag\b|ltd|limited|inc\.?|corp\.?|corporation|llc|llp|plc|b\.?v\.?|n\.?v\.?|srl|spa\b|groupe|group|holding|partners|associ[eé]s|cabinet|agence|agency|studio|labs?|technologies|solutions|consulting|conseil|services|systems|syst[eè]mes|bank|banque|assurances?|mutuelle|h[oô]pital|hospital|clinique|mairie|minist[eè]re|ministry|association|fondation|foundation|ong\b|ngo\b|industries|retail|distribution|telecom|m[eé]dia|startup|enterprise|ventures|invent|partners)\b/i;
 
+const STRICT_CORP_LEGAL_RE =
+  /\b(sasu?|sarl|eurl|sa\b|gmbh|ltd|limited|inc\.?|corp\.?|corporation|llc|llp|plc|groupe|group|holding)\b/i;
+
 const KNOWN_COUNTRIES_AND_CITIES_RE =
-  /(?:^|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])(france|uk|united\s+kingdom|england|usa|united\s+states|canada|belgique|belgium|suisse|switzerland|germany|allemagne|maroc|morocco|tunisie|tunisia|algerie|algeria|espagne|spain|italie|italy|luxembourg|netherlands|pays-bas|portugal|ireland|paris|lyon|marseille|toulouse|nice|nantes|strasbourg|montpellier|bordeaux|lille|rennes|grenoble|v[eé]lizy|la\s+d[eé]fense|london|manchester|dublin|berlin|munich|geneva|gen[eè]ve|zurich|lausanne|brussels|bruxelles|montr[eé]al|toronto|new\s+york|san\s+francisco|casablanca|rabat|agadir|tanger|tunis|madrid|barcelona|amsterdam|remote|t[eé]l[eé]travail|hybride|hybrid|[iî]le-de-france)(?=$|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])/i;
+  /(?:^|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])(france|uk|united\s+kingdom|england|usa|united\s+states|canada|belgique|belgium|suisse|switzerland|germany|allemagne|maroc|morocco|tunisie|tunisia|algerie|algeria|espagne|spain|italie|italy|luxembourg|netherlands|pays-bas|portugal|ireland|paris|lyon|marseille|toulouse|nice|nantes|strasbourg|montpellier|bordeaux|lille|rennes|grenoble|nanterre|cergy|villaroche|talence|orsay|saclay|jouy-en-josas|boulogne-billancourt|v[eé]lizy|la\s+d[eé]fense|nancy|reims|tours|rouen|dijon|angers|brest|london|manchester|dublin|edinburgh|birmingham|berlin|munich|geneva|gen[eè]ve|zurich|lausanne|brussels|bruxelles|montr[eé]al|toronto|new\s+york|san\s+francisco|casablanca|rabat|agadir|tanger|tunis|madrid|barcelona|amsterdam|remote|t[eé]l[eé]travail|hybride|hybrid|[iî]le-de-france)(?=$|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])/i;
 
 const ACTION_VERB_START_RE =
   /^(d[eé]velopp[eé]|pilot[eé]|g[eé]r[eé]|mis\s+en\s+place|con[çc]u|r[eé]alis[eé]|coordonn[eé]|optimis[eé]|automatis[eé]|analys[eé]|supervis[eé]|encadr[eé]|particip[eé]|contribu[eé]|assur[eé]|suivi|d[eé]ploy[eé]|administr[eé]|cr[eé][eé]|n[eé]goci[eé]|am[eé]lior[eé]|r[eé]duit|augment[eé]|accompagn[eé]|organis[eé]|anim[eé]|accueil(?:li)?|orient[eé]|managed|developed|built|designed|led|coordinated|implemented|automated|analyzed|analysed|created|reduced|increased|improved|delivered|deployed|administered|supervised|monitored|supported|established|spearheaded|architected|engineered|optimized|launched|responsible\s+for|missions?\s*:)\b/i;
@@ -1054,7 +1089,7 @@ export function scoreLineSemantics(
   }
 
   // Organization
-  if (ORG_LEGAL_RE.test(clean)) {
+  if (ORG_LEGAL_RE.test(clean) && (scores.role === 0 || STRICT_CORP_LEGAL_RE.test(clean))) {
     scores.organization += 6;
   }
   if (hints.hasTrailingCity) {
@@ -1068,6 +1103,7 @@ export function scoreLineSemantics(
     scores.role === 0 &&
     scores.degree === 0 &&
     scores.description === 0 &&
+    !KNOWN_COUNTRIES_AND_CITIES_RE.test(clean) &&
     wordCount <= 6
   ) {
     scores.organization += 4;
@@ -1080,6 +1116,7 @@ export function scoreLineSemantics(
     scores.role === 0 &&
     scores.degree === 0 &&
     scores.description === 0 &&
+    !KNOWN_COUNTRIES_AND_CITIES_RE.test(clean) &&
     !/\.$/.test(clean)
   ) {
     const words = clean.split(/\s+/);
@@ -1211,10 +1248,26 @@ function splitCompositeHeaderLine(
       .filter(Boolean);
     if (parts.length >= 2) {
       const out: AtomicCandidate[] = [];
-      for (const p of parts) {
+      for (let pi = 0; pi < parts.length; pi++) {
+        const p = parts[pi];
         const oc = splitOrgAndCitySmart(p);
+        const pSc = scoreLineSemantics(oc.org);
+        const pWords = oc.org.split(/\s+/).filter(Boolean).length;
+        const prevSc = pi > 0 ? scoreLineSemantics(parts[pi - 1]) : null;
+        const isTrailingCityOnly =
+          pi > 0 &&
+          !oc.ville &&
+          prevSc !== null &&
+          (prevSc.organization >= 4 || prevSc.institution >= 5) &&
+          pWords <= 2 &&
+          !/\d/.test(oc.org) &&
+          pSc.role === 0 &&
+          pSc.degree === 0 &&
+          pSc.institution === 0 &&
+          pSc.organization < 4;
         out.push({
           text: oc.org,
+          forcedType: isTrailingCityOnly ? 'location' : undefined,
           isBold: !!meta.isBold,
           isItalic: !!meta.isItalic,
           hasTrailingCity: !!oc.ville,
@@ -1242,7 +1295,12 @@ function splitCompositeHeaderLine(
       const lScore = scoreLineSemantics(left);
       const rScore = scoreLineSemantics(right);
       const rWords = right.split(/\s+/).filter(Boolean).length;
+      const isCampusCityToken =
+        lScore.institution >= 7 &&
+        rWords === 1 &&
+        /^(cambridge|oxford)$/i.test(right);
       const rightIsLikelyCity =
+        isCampusCityToken ||
         rScore.location >= 4 ||
         ((lScore.organization >= 3 || lScore.institution >= 5) &&
           rWords <= 3 &&
@@ -1272,7 +1330,7 @@ function splitCompositeHeaderLine(
           {
             text: rSplit.org,
             forcedType:
-              rightIsLikelyCity && !rSplit.ville && rScore.organization < 3 && rScore.institution < 3
+              isCampusCityToken || (rightIsLikelyCity && !rSplit.ville && rScore.organization < 3 && rScore.institution < 3)
                 ? 'location'
                 : undefined,
             isBold: !!meta.isBold,
@@ -1393,8 +1451,17 @@ function buildSectionRows(
         defaultSingleAsEnd,
       }) !== null;
 
+    const wordCount = rawText.split(/\s+/).filter(Boolean).length;
+    const looksLikeProseDescription =
+      !hasRightDateCell &&
+      (isBulletPrefix ||
+        (ACTION_VERB_START_RE.test(rawText) && wordCount >= 5) ||
+        (rawText.length > 75 &&
+          /\.$/.test(rawText) &&
+          !/\b(?:since|depuis|present|pr[eé]sent|aujourd['’]?hui|en cours)\b/i.test(rawText)));
+
     let dateInfo: ExtractedDateInfo | null = null;
-    if (!isBulletPrefix || hasRightDateCell) {
+    if (!looksLikeProseDescription || hasRightDateCell) {
       // Try right-aligned date cell first if present
       if (hasRightDateCell) {
         const lastCell = vr.cells[vr.cells.length - 1];
@@ -1505,6 +1572,11 @@ function segmentRowsIntoBlocks(
     curHeaderLines = 0;
   };
 
+  const hasCompositePair = (row: SectionRow) => {
+    const txt = row.textWithoutDate || row.rawText;
+    return /\s+(?:\||—|-|at|chez|@)\s+/i.test(txt);
+  };
+
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
     const next = i + 1 < rows.length ? rows[i + 1] : null;
@@ -1515,7 +1587,7 @@ function segmentRowsIntoBlocks(
       if (r.dateInfo) curHasDate = true;
       if (r.isBullet || (r.semantics.description >= 6 && !r.dateInfo)) {
         curHasBody = true;
-      } else if (r.textWithoutDate) {
+      } else if (r.textWithoutDate && !isEducationDetailRow(r.rawText)) {
         curHeaderLines++;
       }
       continue;
@@ -1528,6 +1600,8 @@ function segmentRowsIntoBlocks(
       !r.isBullet;
 
     const standaloneDate = !!r.dateInfo && !r.textWithoutDate;
+    const curHasComposite = cur.some(hasCompositePair);
+    const curHasPrimary = cur.some((x) => x.semantics.role >= 6 || x.semantics.degree >= 6);
 
     // Decision: does this row start a NEW visual entry block?
     let shouldSplit = false;
@@ -1580,7 +1654,7 @@ function segmentRowsIntoBlocks(
       } else if (
         !curHasBody &&
         curHasDate &&
-        curHeaderLines >= 2 &&
+        (curHeaderLines >= 2 || (curHasComposite && curHasPrimary && (r.semantics.role >= 6 || r.semantics.degree >= 6))) &&
         headerLike &&
         (r.semantics.role >= 6 ||
           r.semantics.degree >= 6 ||
@@ -1589,7 +1663,7 @@ function segmentRowsIntoBlocks(
           (next && next.dateInfo !== null && !next.textWithoutDate) ||
           (next && next2 && next2.dateInfo !== null && !next2.textWithoutDate))
       ) {
-        // Previous block already had date + 2 header lines (e.g. Title + Org + Date with 0 bullets),
+        // Previous block already had date + complete header (2 lines or composite pair) with 0 bullets,
         // and this looks like the start of the next entry (with or without dates)
         shouldSplit = true;
       } else if (
@@ -1616,7 +1690,7 @@ function segmentRowsIntoBlocks(
     if (r.dateInfo) curHasDate = true;
     if (r.isBullet || (r.semantics.description >= 6 && !r.dateInfo && curHeaderLines >= 1)) {
       curHasBody = true;
-    } else if (r.textWithoutDate) {
+    } else if (r.textWithoutDate && !isEducationDetailRow(r.rawText)) {
       curHeaderLines++;
     }
   }
@@ -1632,7 +1706,8 @@ function segmentRowsIntoBlocks(
 function parseTableSection(
   rows: SectionRow[],
   kind: 'experiences' | 'education',
-  lang: 'fr' | 'en'
+  lang: 'fr' | 'en',
+  medianGap = 14
 ): IntermediateCvRecord[] {
   const records: IntermediateCvRecord[] = [];
   if (!rows.length) return records;
@@ -1672,8 +1747,72 @@ function parseTableSection(
     }
   }
 
+  // Merge wrapped multi-line continuation rows inside table cells by x-column alignment
+  const logicalRows: SectionRow[] = [];
   for (let i = startIdx; i < rows.length; i++) {
     const row = rows[i];
+    const clonedCells = row.cells.map((c) => ({ ...c }));
+    const clonedRow: SectionRow = { ...row, cells: clonedCells };
+
+    if (logicalRows.length > 0 && clonedCells.length >= 1) {
+      const prev = logicalRows[logicalRows.length - 1];
+      const tightGap = row.gapAbove > 0 && row.gapAbove <= Math.max(14, medianGap * 1.15);
+      const hasFullDateRange = clonedCells.some((c) => {
+        const di = extractDateInfo(c.text, { allowLooseSingleDate: false });
+        return di !== null && !di.isSingleDate;
+      });
+      const prevHasPendingRange = prev.cells.some((c) => /[-–—]\s*$/.test(c.text.trim()));
+      const prevAlreadyHasCompleteDate =
+        !prevHasPendingRange &&
+        prev.cells.some((c) => extractDateInfo(c.text, { allowLooseSingleDate: true }) !== null);
+      const curHasAnyDate = clonedCells.some(
+        (c) => extractDateInfo(c.text, { allowLooseSingleDate: true }) !== null
+      );
+
+      if (
+        prev.cells.length >= 3 &&
+        clonedCells.length < prev.cells.length &&
+        (tightGap || prevHasPendingRange) &&
+        !hasFullDateRange &&
+        !(prevAlreadyHasCompleteDate && curHasAnyDate)
+      ) {
+        const matchedTargets: number[] = [];
+        let allAligned = true;
+        for (const c of clonedCells) {
+          let bestIdx = -1;
+          let bestDist = Infinity;
+          for (let pIdx = 0; pIdx < prev.cells.length; pIdx++) {
+            const dist = Math.abs(prev.cells[pIdx].x - c.x);
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestIdx = pIdx;
+            }
+          }
+          if (bestIdx >= 0 && bestDist <= 16) {
+            matchedTargets.push(bestIdx);
+          } else {
+            allAligned = false;
+            break;
+          }
+        }
+        if (allAligned && matchedTargets.length === clonedCells.length) {
+          for (let ci = 0; ci < clonedCells.length; ci++) {
+            const tIdx = matchedTargets[ci];
+            prev.cells[tIdx].text = (prev.cells[tIdx].text + ' ' + clonedCells[ci].text)
+              .replace(/\s+/g, ' ')
+              .trim();
+          }
+          prev.rawText = prev.cells.map((c) => c.text).join(' | ');
+          continue;
+        }
+      }
+    }
+
+    logicalRows.push(clonedRow);
+  }
+
+  for (let i = 0; i < logicalRows.length; i++) {
+    const row = logicalRows[i];
     if (row.cells.length < 2) continue;
 
     let poste = '';
@@ -1750,16 +1889,14 @@ function parseTableSection(
 
       if (kind === 'experiences') {
         const roleCands: Array<{ text: string; score: number }> = [];
-        const orgCands: Array<{ text: string; score: number }> = [];
         for (const c of nonDateCells) {
           const sc = scoreLineSemantics(c);
           if (sc.description >= 6 && sc.role === 0 && sc.organization === 0) {
             descParts.push(c);
-          } else if (sc.location >= 6 && !ville) {
+          } else if (sc.location >= 5 && sc.role === 0 && sc.organization === 0 && !ville) {
             ville = c;
           } else {
             roleCands.push({ text: c, score: sc.role - sc.organization });
-            orgCands.push({ text: c, score: sc.organization - sc.role });
           }
         }
         if (roleCands.length >= 2) {
@@ -1776,14 +1913,14 @@ function parseTableSection(
             if (oc.ville && !ville) ville = oc.ville;
             if (remaining.length > 1) descParts.push(...remaining.slice(1));
           }
-        } else if (nonDateCells.length === 1) {
-          poste = nonDateCells[0];
+        } else if (roleCands.length === 1) {
+          poste = roleCands[0].text;
         }
       } else {
         const degCands: Array<{ text: string; score: number }> = [];
         for (const c of nonDateCells) {
           const sc = scoreLineSemantics(c);
-          if (sc.location >= 6 && !ville) {
+          if (sc.location >= 5 && sc.degree === 0 && sc.institution === 0 && !ville) {
             ville = c;
           } else if (/\b(mention\s+\w+|honours|honors|merit|distinction|cum\s+laude|gpa|2:1|1st)\b/i.test(c) && !mention) {
             mention = c;
@@ -2367,7 +2504,7 @@ function parseExperiencesWithValidation(
 ): IntermediateCvRecord[] {
   const { rows, medianGap, isTableSection } = buildSectionRows(linesOrRows, false);
   if (isTableSection) {
-    return parseTableSection(rows, 'experiences', lang);
+    return parseTableSection(rows, 'experiences', lang, medianGap);
   }
 
   const blocks = segmentRowsIntoBlocks(rows, medianGap);
@@ -2452,7 +2589,7 @@ function parseEducationWithValidation(
 ): IntermediateCvRecord[] {
   const { rows, medianGap, isTableSection } = buildSectionRows(linesOrRows, true);
   if (isTableSection) {
-    return parseTableSection(rows, 'education', lang);
+    return parseTableSection(rows, 'education', lang, medianGap);
   }
 
   const blocks = segmentRowsIntoBlocks(rows, medianGap);
