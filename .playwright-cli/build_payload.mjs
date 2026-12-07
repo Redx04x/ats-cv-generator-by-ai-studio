@@ -3,7 +3,7 @@ import { BENCHMARK_CVS } from './benchmark_data.mjs';
 
 const evalCode = fs
   .readFileSync('.playwright-cli/benchmark_eval.mjs', 'utf8')
-  .replace(/export function /g, 'function ');
+  .replace(/export (function|const) /g, '$1 ');
 
 const nativeData = JSON.stringify(BENCHMARK_CVS.filter((c) => !c.isScanned));
 const scannedData = JSON.stringify(BENCHMARK_CVS.filter((c) => c.isScanned));
@@ -67,23 +67,45 @@ ${evalCode}
       if (parsed.isScanned && isScannedTarget && _pdfJsDoc) {
         triggeredOcr = true;
         const numPages = _pdfJsDoc.numPages || 1;
+        const ocrScale = 2.0;
+        let ocrMaxW = 595.28;
+        const ocrItems = [];
         const pageTexts = [];
         for (let p = 1; p <= numPages; p++) {
           const pObj = await _pdfJsDoc.getPage(p);
-          const vp = pObj.getViewport({ scale: 2.0 });
+          const vp = pObj.getViewport({ scale: ocrScale });
+          ocrMaxW = Math.max(ocrMaxW, vp.width / ocrScale);
           const canvas = document.createElement('canvas');
           canvas.width = vp.width; canvas.height = vp.height;
           const ctx = canvas.getContext('2d');
           await pObj.render({ canvasContext: ctx, viewport: vp }).promise;
           const res = await window.Tesseract.recognize(canvas, lang === 'en' ? 'eng' : 'fra+eng');
-          if (res && res.data && res.data.text) pageTexts.push(res.data.text);
+          if (res && res.data) {
+            if (res.data.text) pageTexts.push(res.data.text);
+            if (typeof pdfEngine.buildOcrPositionedItemsFromTesseract === 'function') {
+              ocrItems.push(...pdfEngine.buildOcrPositionedItemsFromTesseract(res.data, p, ocrScale));
+            }
+          }
         }
-        ocrText = pageTexts.join('\\n\\n');
-        parsed = pdfEngine.parseExtractedCvText(ocrText, {
-          pageCount: numPages,
-          detectedLayout: 'single-column',
-          uiLang: lang
-        });
+        if (ocrItems.length >= 8) {
+          const ocrOrdered = pdfEngine.reconstructReadingOrderFromItems(ocrItems, ocrMaxW);
+          ocrText = ocrOrdered.text;
+          parsed = pdfEngine.parseExtractedCvText(ocrOrdered.text, {
+            pageCount: numPages,
+            detectedLayout: ocrOrdered.detectedLayout,
+            rows: ocrOrdered.rows,
+            items: ocrItems,
+            pageWidth: ocrMaxW,
+            uiLang: lang
+          });
+        } else {
+          ocrText = pageTexts.join('\\n\\n');
+          parsed = pdfEngine.parseExtractedCvText(ocrText, {
+            pageCount: numPages,
+            detectedLayout: 'single-column',
+            uiLang: lang
+          });
+        }
       }
 
       return {

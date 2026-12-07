@@ -771,20 +771,22 @@ const MONTH_NAME_PATTERN =
 export const DATE_TOKEN_PATTERN = `(?:(?:0?[1-9]|[12]\\d|3[01])[\\/.\\-](?:0?[1-9]|1[0-2])[\\/.\\-](?:19|20)\\d{2}|(?:0?[1-9]|1[0-2])[\\/.\\-](?:19|20)\\d{2}|(?:19|20)\\d{2}-(?:0?[1-9]|1[0-2])|${MONTH_NAME_PATTERN}\\.?\\s*(?:19|20)\\d{2}|\\b(?:19|20)\\d{2}\\b)`;
 
 export const CURRENT_DATE_TOKEN_PATTERN =
-  "(?:pr[eé]sent|aujourd['’]?hui|actuel(?:lement)?|en\\s+cours|[aà]\\s+ce\\s+jour|maintenant|current(?:ly)?|present|now|ongoing|to\\s+date|till\\s+date|still)";
+  "(?:pr[eé]sent|aujourd['’]?hui|actuel(?:lement)?|en\\s+cours|en\\s+poste|[aà]\\s+ce\\s+jour|maintenant|current(?:ly)?|present|today|now|ongoing|to\\s+date|till\\s+date|still)";
 
 const ONGOING_PREFIX_RE = new RegExp(
   `(?:^|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])((?:depuis|since|[aà]\\s+partir\\s+de|from)\\s+(${DATE_TOKEN_PATTERN}))(?=$|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])`,
   'i'
 );
 
+const RANGE_SEP_PATTERN = "(?:[-–—~]|(?<=\\s)(?:au|[aà]|to|until|jusqu['’](?:[aà]|au))(?=\\s))";
+
 const RANGE_RE = new RegExp(
-  `(?:\\b(?:de|du|from)\\s+)?(${DATE_TOKEN_PATTERN})\\s*(?:[-–—~]|\\b(?:au|[aà]|to|until|jusqu['’](?:[aà]|au))\\b)\\s*(${DATE_TOKEN_PATTERN}|${CURRENT_DATE_TOKEN_PATTERN})`,
+  `(?:(?:^|(?<=\\s))(?:de|du|from)\\s+)?(${DATE_TOKEN_PATTERN})\\s*${RANGE_SEP_PATTERN}\\s*(${DATE_TOKEN_PATTERN}|${CURRENT_DATE_TOKEN_PATTERN})`,
   'i'
 );
 
 const SHARED_YEAR_MONTH_RANGE_RE = new RegExp(
-  `(?:\\b(?:de|du|from)\\s+)?(${MONTH_NAME_PATTERN})\\s*(?:[-–—~]|\\b(?:au|[aà]|to|until)\\b)\\s*(${MONTH_NAME_PATTERN})\\s+((?:19|20)\\d{2})\\b`,
+  `(?:(?:^|(?<=\\s))(?:de|du|from)\\s+)?(${MONTH_NAME_PATTERN})\\s*${RANGE_SEP_PATTERN}\\s*(${MONTH_NAME_PATTERN})\\s+((?:19|20)\\d{2})\\b`,
   'i'
 );
 
@@ -862,6 +864,28 @@ export function extractDateInfo(
         line.slice(rm.index + rm[0].length)
       ),
       confidence: 'high',
+      isSingleDate: false,
+      isUnnormalized: false,
+    };
+  }
+
+  // 2b. Standalone line/cell with two dates separated only by spaces (e.g., OCR dropped faint hyphen in "09/2018 02/2021")
+  const spacedPairRe = new RegExp(
+    `^(${DATE_TOKEN_PATTERN})\\s+(${DATE_TOKEN_PATTERN}|${CURRENT_DATE_TOKEN_PATTERN})$`,
+    'i'
+  );
+  const spm = spacedPairRe.exec(line);
+  if (spm) {
+    const d1 = spm[1].trim();
+    const d2 = spm[2].trim();
+    const isCur = CURRENT_ONLY_RE.test(d2);
+    return {
+      dateDebut: d1,
+      dateFin: isCur ? '' : d2,
+      current: isCur,
+      rawDateText: line,
+      rest: '',
+      confidence: 'medium',
       isSingleDate: false,
       isUnnormalized: false,
     };
@@ -1023,7 +1047,22 @@ const KNOWN_COUNTRIES_AND_CITIES_RE =
   /(?:^|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])(france|uk|united\s+kingdom|england|usa|united\s+states|canada|belgique|belgium|suisse|switzerland|germany|allemagne|maroc|morocco|tunisie|tunisia|algerie|algeria|espagne|spain|italie|italy|luxembourg|netherlands|pays-bas|portugal|ireland|paris|lyon|marseille|toulouse|nice|nantes|strasbourg|montpellier|bordeaux|lille|rennes|grenoble|nanterre|cergy|villaroche|talence|orsay|saclay|jouy-en-josas|boulogne-billancourt|v[eé]lizy|la\s+d[eé]fense|nancy|reims|tours|rouen|dijon|angers|brest|london|manchester|dublin|edinburgh|birmingham|berlin|munich|geneva|gen[eè]ve|zurich|lausanne|brussels|bruxelles|montr[eé]al|toronto|new\s+york|san\s+francisco|casablanca|rabat|agadir|tanger|tunis|madrid|barcelona|amsterdam|remote|t[eé]l[eé]travail|hybride|hybrid|[iî]le-de-france)(?=$|[^A-Za-zÀ-ÖØ-öø-ÿ0-9])/i;
 
 const ACTION_VERB_START_RE =
-  /^(d[eé]velopp[eé]|pilot[eé]|g[eé]r[eé]|mis\s+en\s+place|con[çc]u|r[eé]alis[eé]|coordonn[eé]|optimis[eé]|automatis[eé]|analys[eé]|supervis[eé]|encadr[eé]|particip[eé]|contribu[eé]|assur[eé]|suivi|d[eé]ploy[eé]|administr[eé]|cr[eé][eé]|n[eé]goci[eé]|am[eé]lior[eé]|r[eé]duit|augment[eé]|accompagn[eé]|organis[eé]|anim[eé]|accueil(?:li)?|orient[eé]|managed|developed|built|designed|led|coordinated|implemented|automated|analyzed|analysed|created|reduced|increased|improved|delivered|deployed|administered|supervised|monitored|supported|established|spearheaded|architected|engineered|optimized|launched|responsible\s+for|missions?\s*:)\b/i;
+  /^(d[eé]velopp[eé]|pilot[eé]|g[eé]r[eé]|mis\s+en\s+place|con[çc]u|r[eé]alis[eé]|coordonn[eé]|optimis[eé]|automatis[eé]|analys[eé]|supervis[eé]|encadr[eé]|particip[eé]|contribu[eé]|assur[eé]|suivi|d[eé]ploy[eé]|administr[eé]|cr[eé][eé]|n[eé]goci[eé]|am[eé]lior[eé]|r[eé]duit|augment[eé]|accompagn[eé]|organis[eé]|anim[eé]|accueil(?:li)?|orient[eé]|pilotage|gestion|conception|r[eé]alisation|d[eé]veloppement|mise\s+en\s+(?:place|[oœ]uvre)|coordination|optimisation|automatisation|analyse|supervision|encadrement|participation|contribution|d[eé]ploiement|administration|cr[eé]ation|am[eé]lioration|r[eé]duction|augmentation|accompagnement|organisation|animation|structuration|collaboration|migration|refonte|refactorisation|managed|developed|built|designed|led|coordinated|implemented|automated|analyzed|analysed|created|reduced|increased|improved|delivered|deployed|administered|supervised|monitored|supported|established|spearheaded|architected|engineered|optimized|launched|scaled|migrated|integrated|maintained|restructured|overhauled|streamlined|accelerated|collaborated|mentored|trained|resolved|debugged|operated|orchestrated|provisioned|standardized|responsible\s+for|missions?\s*:)\b/i;
+
+const GEO_CITY_REGION_RE =
+  /^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ\s'’.-]{1,34},\s*(?:[A-Z]{2}|UK|USA|France|Canada|Suisse|Switzerland|Belgique|Belgium|Germany|Allemagne|Spain|Espagne|Italy|Italie|Ireland|Netherlands|Pays-Bas|Luxembourg|Portugal|Maroc|Morocco|Tunisie|Tunisia|United\s+Kingdom|United\s+States)$/;
+
+const GEO_INST_EXCLUSION_RE =
+  /\b(universit[eé]|university|univ\.?|college|coll[eè]ge|school|[eé]cole|institut(?:e)?|lyc[eé]e|polytechnique|polytechnic|académie|academy|sorbonne)\b/i;
+
+function isGeoCityRegionPair(raw: string): boolean {
+  const s = String(raw || '').trim();
+  if (!s || !s.includes(',')) return false;
+  if (ORG_LEGAL_RE.test(s) || GEO_INST_EXCLUSION_RE.test(s) || ROLE_NOUN_RE.test(s) || DEGREE_RE.test(s)) {
+    return false;
+  }
+  return GEO_CITY_REGION_RE.test(s);
+}
 
 export function scoreLineSemantics(
   rawText: string,
@@ -1055,19 +1094,25 @@ export function scoreLineSemantics(
   if (/\d+\s*(%|€|\$|k€|m€|clients|utilisateurs|users|étudiants|projets|applications|serveurs)/i.test(clean)) {
     scores.description += 4;
   }
-  if (clean.length > 95 || (/\.$/.test(clean) && wordCount >= 7)) {
-    scores.description += 5;
+  if (clean.length > 95 || (/\.$/.test(clean) && wordCount >= 5)) {
+    scores.description += /\.$/.test(clean) && wordCount >= 7 ? 6 : 5;
   }
 
+  const isStrongProseSentence =
+    !hints.isBold &&
+    scores.description >= 6 &&
+    (/\.$/.test(clean) || wordCount >= 8 || ACTION_VERB_START_RE.test(clean)) &&
+    !/\s+(?:\||—|chez|at|@)\s+/i.test(clean);
+
   // Institution & Degree
-  if (INSTITUTION_RE.test(clean)) {
+  if (!isStrongProseSentence && INSTITUTION_RE.test(clean)) {
     scores.institution += 7;
     // University of X / Université de X strong bonus
     if (/^(universit[eé]|university|[eé]cole|school|institut|institute)\b/i.test(clean)) {
       scores.institution += 3;
     }
   }
-  if (DEGREE_RE.test(clean)) {
+  if (!isStrongProseSentence && DEGREE_RE.test(clean)) {
     scores.degree += 7;
     if (/^(master|msc|mba|licence|bachelor|doctorat|phd|dipl[oô]me|bts|dut|but|bac|classe\s+pr[eé]pa)/i.test(clean)) {
       scores.degree += 2;
@@ -1075,10 +1120,11 @@ export function scoreLineSemantics(
   }
 
   // Role
-  if (ROLE_NOUN_RE.test(clean)) {
+  if (!isStrongProseSentence && ROLE_NOUN_RE.test(clean)) {
     scores.role += 7;
     if (ROLE_MODIFIER_RE.test(clean)) scores.role += 2;
   } else if (
+    !isStrongProseSentence &&
     ROLE_MODIFIER_RE.test(clean) &&
     wordCount <= 6 &&
     !ORG_LEGAL_RE.test(clean) &&
@@ -1089,15 +1135,16 @@ export function scoreLineSemantics(
   }
 
   // Organization
-  if (ORG_LEGAL_RE.test(clean) && (scores.role === 0 || STRICT_CORP_LEGAL_RE.test(clean))) {
+  if (!isStrongProseSentence && ORG_LEGAL_RE.test(clean) && (scores.role === 0 || STRICT_CORP_LEGAL_RE.test(clean))) {
     scores.organization += 6;
   }
-  if (hints.hasTrailingCity) {
+  if (!isStrongProseSentence && hints.hasTrailingCity) {
     scores.organization += 2;
   }
   // Short ALL-CAPS without role/degree/action words strongly suggests an organization/institution name
   const letters = clean.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g, '');
   if (
+    !isStrongProseSentence &&
     letters.length >= 2 &&
     clean === clean.toUpperCase() &&
     scores.role === 0 &&
@@ -1111,12 +1158,14 @@ export function scoreLineSemantics(
   }
   // Proper noun phrase (1..4 words, mostly capitalized, no role/degree/description signals)
   if (
+    !isStrongProseSentence &&
     wordCount >= 1 &&
     wordCount <= 4 &&
     scores.role === 0 &&
     scores.degree === 0 &&
     scores.description === 0 &&
     !KNOWN_COUNTRIES_AND_CITIES_RE.test(clean) &&
+    !isGeoCityRegionPair(clean) &&
     !/\.$/.test(clean)
   ) {
     const words = clean.split(/\s+/);
@@ -1129,6 +1178,7 @@ export function scoreLineSemantics(
 
   // Location
   if (
+    isGeoCityRegionPair(clean) ||
     /^\d{5}\s+[A-Za-zÀ-ÖØ-öø-ÿ\s-]+$/.test(clean) ||
     /^[A-Za-zÀ-ÖØ-öø-ÿ\s-]+\(\d{2,5}\)$/.test(clean) ||
     (KNOWN_COUNTRIES_AND_CITIES_RE.test(clean) && wordCount <= 4 && scores.role === 0 && scores.organization === 0 && scores.institution === 0 && scores.degree === 0)
@@ -1155,6 +1205,10 @@ function splitOrgAndCitySmart(rawOrg: string): { org: string; ville: string } {
   const s = String(rawOrg || '').trim();
   if (!s) return { org: '', ville: '' };
 
+  if (isGeoCityRegionPair(s)) {
+    return { org: '', ville: s };
+  }
+
   if (s.includes(' | ')) {
     const p = s.split(/\s+\|\s+/).map((x) => x.trim()).filter(Boolean);
     if (p.length >= 2) {
@@ -1162,6 +1216,12 @@ function splitOrgAndCitySmart(rawOrg: string): { org: string; ville: string } {
     }
   }
   if (s.includes(',')) {
+    const firstIdx = s.indexOf(',');
+    const firstLeft = s.slice(0, firstIdx).trim();
+    const firstRight = s.slice(firstIdx + 1).trim();
+    if (firstLeft && isGeoCityRegionPair(firstRight)) {
+      return { org: firstLeft, ville: firstRight };
+    }
     const idx = s.lastIndexOf(',');
     const left = s.slice(0, idx).trim();
     const right = s.slice(idx + 1).trim();
@@ -1181,9 +1241,10 @@ function splitOrgAndCitySmart(rawOrg: string): { org: string; ville: string } {
   if (/\s+(?:—|-)\s+/.test(s)) {
     const p = s.split(/\s+(?:—|-)\s+/).map((x) => x.trim()).filter(Boolean);
     if (p.length >= 2) {
-      const rightScore = scoreLineSemantics(p[p.length - 1]);
-      if (rightScore.location >= 4 || p[p.length - 1].split(/\s+/).length <= 2) {
-        return { org: p.slice(0, -1).join(' — '), ville: p[p.length - 1] };
+      const rightPart = p[p.length - 1];
+      const rightScore = scoreLineSemantics(rightPart);
+      if (isGeoCityRegionPair(rightPart) || rightScore.location >= 4 || rightPart.split(/\s+/).length <= 2) {
+        return { org: p.slice(0, -1).join(' — '), ville: rightPart };
       }
     }
   }
@@ -1251,6 +1312,16 @@ function splitCompositeHeaderLine(
       for (let pi = 0; pi < parts.length; pi++) {
         const p = parts[pi];
         const oc = splitOrgAndCitySmart(p);
+        if (!oc.org && oc.ville) {
+          out.push({
+            text: oc.ville,
+            forcedType: 'location',
+            isBold: false,
+            isItalic: false,
+            hasTrailingCity: false,
+          });
+          continue;
+        }
         const pSc = scoreLineSemantics(oc.org);
         const pWords = oc.org.split(/\s+/).filter(Boolean).length;
         const prevSc = pi > 0 ? scoreLineSemantics(parts[pi - 1]) : null;
@@ -1538,6 +1609,9 @@ function isHeaderLikeRow(row: SectionRow): boolean {
   if (row.isBullet) return false;
   if (row.dateInfo) return true;
   if (isEducationDetailRow(row.rawText)) return false;
+  if (row.semantics.description >= 5 && !row.isBold && (/\.$/.test(row.rawText) || row.rawText.split(/\s+/).length >= 8)) {
+    return false;
+  }
   if (row.semantics.description >= 6 && row.semantics.role === 0 && row.semantics.degree === 0) {
     return false;
   }
@@ -2043,9 +2117,13 @@ function validateAndFinalizeRecord(
     // Detect description accidentally leaked into entreprise
     if (entreprise) {
       const orgSc = scoreLineSemantics(entreprise);
+      const looksLikeSentence =
+        /\.$/.test(entreprise) &&
+        entreprise.split(/\s+/).filter(Boolean).length >= 4 &&
+        !STRICT_CORP_LEGAL_RE.test(entreprise);
       if (
-        (orgSc.description >= 6 && orgSc.organization < 4 && orgSc.institution < 4) ||
-        (/\.$/.test(entreprise) && entreprise.length > 65)
+        (orgSc.description >= 5 && orgSc.organization < 4 && orgSc.institution < 4) ||
+        looksLikeSentence
       ) {
         description = description ? `${entreprise}\n${description}` : entreprise;
         entreprise = '';
@@ -2509,6 +2587,7 @@ function parseExperiencesWithValidation(
 
   const blocks = segmentRowsIntoBlocks(rows, medianGap);
   const records: IntermediateCvRecord[] = [];
+  let sharedParentOrg: { entreprise: string; ville: string } | null = null;
 
   for (const block of blocks) {
     let dateDebut = '';
@@ -2533,11 +2612,18 @@ function parseExperiencesWithValidation(
       const contentText = r.dateInfo ? r.textWithoutDate : r.rawText;
       if (!contentText) continue;
 
+      const sentenceWithoutSep =
+        /\.$/.test(contentText) &&
+        contentText.split(/\s+/).filter(Boolean).length >= 5 &&
+        !r.isBold &&
+        !/\s+(?:\||—|chez|at|@)\s+/i.test(contentText);
+
       if (
         r.isBullet ||
         enteredBody ||
+        (headerCandidates.length >= 1 && sentenceWithoutSep) ||
         (headerCandidates.length >= 2 && r.semantics.description >= 4) ||
-        (headerCandidates.length >= 1 && r.semantics.description >= 6 && r.semantics.role === 0 && r.semantics.organization === 0)
+        (headerCandidates.length >= 1 && r.semantics.description >= 5 && r.semantics.role === 0 && r.semantics.organization === 0)
       ) {
         enteredBody = true;
         descLines.push(contentText.replace(/^[•\*▪▸◦]\s*/, '').trim());
@@ -2552,6 +2638,25 @@ function parseExperiencesWithValidation(
     }
 
     const resolved = resolvePrimaryPair(headerCandidates, 'experiences');
+    const firstRowText = block[0]?.dateInfo ? block[0].textWithoutDate : (block[0]?.rawText || '');
+    const firstRowSc = scoreLineSemantics(firstRowText);
+    const blockHasOrgHeaderAboveDatedRole =
+      block.length >= 2 &&
+      !block[0].dateInfo &&
+      firstRowSc.role === 0 &&
+      firstRowSc.degree === 0 &&
+      Boolean(resolved.secondary) &&
+      Boolean(dateDebut || dateFin || current);
+
+    let effectiveEntreprise = resolved.secondary;
+    let effectiveVille = resolved.ville;
+    if (!effectiveEntreprise && sharedParentOrg && resolved.primary && (dateDebut || dateFin || current)) {
+      effectiveEntreprise = sharedParentOrg.entreprise;
+      if (!effectiveVille && sharedParentOrg.ville) {
+        effectiveVille = sharedParentOrg.ville;
+      }
+    }
+
     const allDesc = [...resolved.extraDescription, ...descLines]
       .filter(Boolean)
       .join('\n');
@@ -2562,8 +2667,8 @@ function parseExperiencesWithValidation(
         detectedSection: 'experiences',
         fields: {
           poste: resolved.primary,
-          entreprise: resolved.secondary,
-          ville: resolved.ville,
+          entreprise: effectiveEntreprise,
+          ville: effectiveVille,
           dateDebut,
           dateFin,
           current,
@@ -2576,6 +2681,17 @@ function parseExperiencesWithValidation(
       },
       lang
     );
+
+    if (rec.suggestedSection) {
+      sharedParentOrg = null;
+    } else if (blockHasOrgHeaderAboveDatedRole && rec.fields.entreprise) {
+      sharedParentOrg = {
+        entreprise: rec.fields.entreprise,
+        ville: rec.fields.ville || '',
+      };
+    } else if (resolved.secondary && rec.fields.entreprise) {
+      sharedParentOrg = null;
+    }
 
     records.push(rec);
   }
@@ -3711,3 +3827,186 @@ export function parseExtractedCvTextWithDeps(
     educationMeta,
   };
 }
+
+export interface TesseractWordLike {
+  text?: string;
+  confidence?: number;
+  bbox?: { x0?: number; y0?: number; x1?: number; y1?: number };
+  is_bold?: boolean;
+  is_italic?: boolean;
+  font_attributes?: { bold?: boolean; italic?: boolean };
+}
+
+export interface TesseractDataLike {
+  text?: string;
+  words?: TesseractWordLike[];
+  blocks?: Array<{
+    paragraphs?: Array<{
+      lines?: Array<{ words?: TesseractWordLike[] }>;
+    }>;
+  }>;
+}
+
+export function buildOcrPositionedItemsFromTesseract(
+  data: TesseractDataLike | null | undefined,
+  page = 1,
+  scale = 2.0
+): PdfPositionedTextItem[] {
+  if (!data) return [];
+  const safeScale = scale > 0 ? scale : 1;
+
+  interface OcrWordBox extends PdfPositionedTextItem {
+    yTop: number;
+    yBot: number;
+    yMid: number;
+    lineGroupId?: number;
+  }
+
+  const normalized: OcrWordBox[] = [];
+  let lineCounter = 0;
+  const pushWord = (w: TesseractWordLike, lineGroupId?: number) => {
+    const rawTxt = String(w?.text || '').replace(/\s+/g, ' ').trim();
+    if (!rawTxt || /^[_─━═]{2,}$/.test(rawTxt)) return;
+    const cleaned = rawTxt.replace(/[_]{2,}/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!cleaned) return;
+    if (
+      typeof w?.confidence === 'number' &&
+      w.confidence < 25 &&
+      cleaned.length <= 2 &&
+      !/^[-–—•·|/,.:;]$/.test(cleaned)
+    ) {
+      return;
+    }
+    const bb = w?.bbox;
+    if (!bb) return;
+    const x0 = Number(bb.x0) || 0;
+    const y0 = Number(bb.y0) || 0;
+    const x1 = Number(bb.x1) || x0;
+    const y1 = Number(bb.y1) || y0;
+    const x = x0 / safeScale;
+    const yTop = y0 / safeScale;
+    const yBot = Math.max(yTop + 2, y1 / safeScale);
+    const yMid = (yTop + yBot) / 2;
+    const width = Math.max(2, (x1 - x0) / safeScale);
+    const height = Math.max(6, yBot - yTop);
+    normalized.push({
+      str: cleaned,
+      x,
+      y: yMid,
+      yTop,
+      yBot,
+      yMid,
+      lineGroupId,
+      w: width,
+      h: height,
+      fontSize: height,
+      isBold: !!(w?.is_bold || w?.font_attributes?.bold),
+      isItalic: !!(w?.is_italic || w?.font_attributes?.italic),
+      page,
+    });
+  };
+
+  if (Array.isArray(data.blocks) && data.blocks.length) {
+    for (const b of data.blocks) {
+      for (const par of b.paragraphs || []) {
+        for (const ln of par.lines || []) {
+          lineCounter++;
+          for (const w of ln.words || []) {
+            pushWord(w, lineCounter);
+          }
+        }
+      }
+    }
+  }
+  if (!normalized.length && Array.isArray(data.words) && data.words.length) {
+    for (const w of data.words) {
+      pushWord(w, undefined);
+    }
+  }
+
+  if (!normalized.length) return [];
+
+  normalized.sort((a, b) => (a.yMid !== b.yMid ? a.yMid - b.yMid : a.x - b.x));
+
+  // Cluster words into visual lines using tight baseline midpoint distance (or Tesseract's line group when close vertically)
+  const rowGroups: Array<{ items: OcrWordBox[]; avgMid: number; maxH: number; lineGroupId?: number }> = [];
+  for (const it of normalized) {
+    let targetGroup: (typeof rowGroups)[number] | null = null;
+    let bestMidDist = Infinity;
+    for (let gi = rowGroups.length - 1; gi >= 0; gi--) {
+      const grp = rowGroups[gi];
+      if (it.yMid - grp.avgMid > 12) break;
+      const midDist = Math.abs(grp.avgMid - it.yMid);
+      const minH = Math.min(grp.maxH, it.h || 10);
+      const sameTesseractLine =
+        it.lineGroupId !== undefined &&
+        grp.lineGroupId === it.lineGroupId &&
+        midDist <= Math.max(8, minH * 0.75);
+      const tol = Math.max(3.5, minH * 0.42);
+      if ((midDist <= tol || sameTesseractLine) && midDist < bestMidDist) {
+        bestMidDist = midDist;
+        targetGroup = grp;
+      }
+    }
+    if (targetGroup) {
+      targetGroup.items.push(it);
+      targetGroup.avgMid =
+        targetGroup.items.reduce((acc, r) => acc + r.yMid, 0) / targetGroup.items.length;
+      targetGroup.maxH = Math.max(targetGroup.maxH, it.h || 10);
+    } else {
+      rowGroups.push({
+        items: [it],
+        avgMid: it.yMid,
+        maxH: it.h || 10,
+        lineGroupId: it.lineGroupId,
+      });
+    }
+  }
+
+  const spans: PdfPositionedTextItem[] = [];
+  for (const groupObj of rowGroups) {
+    const group = groupObj.items;
+    group.sort((a, b) => a.x - b.x);
+    let curRun: OcrWordBox[] = [group[0]];
+    const flushRun = (run: OcrWordBox[]) => {
+      const str = run.map((r) => r.str).join(' ').replace(/\s+/g, ' ').trim();
+      if (!str) return;
+      const startX = run[0].x;
+      const last = run[run.length - 1];
+      const endX = last.x + (last.w || 4);
+      const maxH = Math.max(...run.map((r) => r.h || 10));
+      spans.push({
+        str,
+        x: startX,
+        y: groupObj.avgMid,
+        w: Math.max(2, endX - startX),
+        h: maxH,
+        fontSize: maxH,
+        isBold: run.some((r) => !!r.isBold),
+        isItalic: run.every((r) => !!r.isItalic),
+        page,
+      });
+    };
+
+    for (let i = 1; i < group.length; i++) {
+      const prev = group[i - 1];
+      const cur = group[i];
+      const prevEnd = prev.x + (prev.w || 4);
+      const gap = cur.x - prevEnd;
+      const fontSz = Math.max(prev.h || 10, cur.h || 10);
+      const isConnector =
+        /^[-–—•·|/]$/.test(prev.str.trim()) || /^[-–—•·|/]$/.test(cur.str.trim());
+      const maxWordGap = isConnector ? Math.max(16, fontSz * 1.8) : Math.max(9, fontSz * 1.15);
+      if (gap > maxWordGap) {
+        flushRun(curRun);
+        curRun = [cur];
+      } else {
+        curRun.push(cur);
+      }
+    }
+    flushRun(curRun);
+  }
+
+  return spans;
+}
+

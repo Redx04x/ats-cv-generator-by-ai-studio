@@ -6,6 +6,7 @@
 
 import {
   reconstructReadingOrderFromItems,
+  buildOcrPositionedItemsFromTesseract,
   extractDateInfo,
   extractDateRangeFromLine,
   scoreLineSemantics,
@@ -25,6 +26,7 @@ import {
 
 export {
   reconstructReadingOrderFromItems,
+  buildOcrPositionedItemsFromTesseract,
   extractDateInfo,
   extractDateRangeFromLine,
   scoreLineSemantics,

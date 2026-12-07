@@ -1,0 +1,27 @@
+{
+  "id": "REAL-01",
+  "label": "FR | Anonymized Word Export | 2-Column",
+  "lang": "fr",
+  "isScanned": false,
+  "expected": {
+    "experiences": [
+      {
+        "jobTitle": "Chef de Projet Digital",
+        "company": "Entreprise Anonyme A",
+        "startDate": "03/2022",
+        "endDate": "PRESENT",
+        "location": "Paris",
+        "description": "Pilotage de projets web et coordination technique."
+      }
+    ],
+    "education": [
+      {
+        "degree": "Master Management",
+        "institution": "Université Exemple",
+        "startDate": "2018",
+        "endDate": "2020",
+        "location": "Lyon"
+      }
+    ]
+  }
+}

@@ -7,6 +7,7 @@ import {
   compareCvVersions,
   DEFAULT_PRO_ORDER,
   reconstructReadingOrderFromItems,
+  buildOcrPositionedItemsFromTesseract,
   parseExtractedCvText,
   partitionHybridSections,
   getRequestedHybridPlacement,
@@ -1649,3 +1650,137 @@ Bachelor of Science in Electrical Engineering — 2010 - 2014
   assert.equal(edgeParsed.cv.education[3].ville, 'Cambridge');
   assert.equal(edgeParsed.cv.education[3].diplome, 'Bachelor of Science in Electrical Engineering');
 });
+
+test('Real-CV Regression Suite: FR prepositional dates, unbulleted prose isolation, City+State/Country preservation, multi-role same-company inheritance, and spatial OCR reconstruction', () => {
+  // 1. Unicode French prepositional dates & ongoing markers
+  const dFr = extractDateInfo('De janv. 2020 à déc. 2022');
+  assert.ok(dFr);
+  assert.equal(dFr.dateDebut, 'janv. 2020');
+  assert.equal(dFr.dateFin, 'déc. 2022');
+
+  const dEnPoste = extractDateInfo('03/2020 - En poste');
+  assert.ok(dEnPoste);
+  assert.equal(dEnPoste.dateDebut, '03/2020');
+  assert.equal(dEnPoste.current, true);
+
+  const dToday = extractDateInfo('2019 - Today');
+  assert.ok(dToday);
+  assert.equal(dToday.dateDebut, '2019');
+  assert.equal(dToday.current, true);
+
+  const dOcrSpaced = extractDateInfo('09/2018 02/2021');
+  assert.ok(dOcrSpaced);
+  assert.equal(dOcrSpaced.dateDebut, '09/2018');
+  assert.equal(dOcrSpaced.dateFin, '02/2021');
+  assert.equal(dOcrSpaced.isSingleDate, false);
+
+  // 2. Unbulleted prose sentence containing role/institution words stays description (no spurious split)
+  const stress1 = `
+MARIE DUBOIS
+Lead Data Scientist
+Paris, France | marie@ds.fr | 06 11 22 33 44
+
+EXPÉRIENCES PROFESSIONNELLES
+Lead Data Scientist — Doctolib, Paris (09.2021 - à ce jour)
+Pilotage d'une équipe de 5 Data Scientists sur la prédiction de charge hospitalière.
+Collaboration étroite avec l'Université Paris-Saclay et des équipes produit.
+
+Data Scientist — Criteo, Paris
+Févr. 2019 – Août 2021
+Modèles de recommandation temps réel en Python et Spark.
+
+FORMATION
+Master of Science in Machine Learning and Applied Statistics
+Université Paris-Dauphine, Paris | 2017 - 2019
+`;
+  const p1 = parseExtractedCvText(stress1);
+  assert.equal(p1.cv.experiences.length, 2);
+  assert.equal(p1.cv.experiences[0].poste, 'Lead Data Scientist');
+  assert.equal(p1.cv.experiences[0].entreprise, 'Doctolib');
+  assert.ok(p1.cv.experiences[0].description.includes('Data Scientists'));
+  assert.ok(p1.cv.experiences[0].description.includes('Université Paris-Saclay'));
+  assert.equal(p1.cv.experiences[1].entreprise, 'Criteo');
+
+  // 3. City, State/Country geographic pairs + promoted multi-role under one company + action sentence guard
+  const stress2 = `
+ALEXANDRE CHEN
+Staff Software Engineer
+San Francisco, CA | alex@chen.dev | linkedin.com/in/alexchen
+
+WORK EXPERIENCE
+Stripe — San Francisco, CA
+Staff Software Engineer | Jan 2023 - Present
+Led global payment routing engine redesign for 45 countries.
+Senior Software Engineer | Mar 2020 - Dec 2022
+Scaled distributed ledger verification pipeline.
+
+Databricks — Remote
+Software Engineer | 06/2018 - 02/2020
+Built Spark SQL query optimizer extensions.
+
+EDUCATION
+Stanford University — Stanford, CA
+BSc in Computer Science (2014 - 2018)
+`;
+  const p2 = parseExtractedCvText(stress2);
+  assert.equal(p2.cv.experiences.length, 3);
+  assert.equal(p2.cv.experiences[0].entreprise, 'Stripe');
+  assert.equal(p2.cv.experiences[0].ville, 'San Francisco, CA');
+  assert.equal(p2.cv.experiences[0].poste, 'Staff Software Engineer');
+  assert.equal(p2.cv.experiences[1].poste, 'Senior Software Engineer');
+  assert.equal(p2.cv.experiences[1].entreprise, 'Stripe');
+  assert.equal(p2.cv.experiences[1].ville, 'San Francisco, CA');
+  assert.equal(p2.cv.experiences[1].description, 'Scaled distributed ledger verification pipeline.');
+  assert.equal(p2.cv.experiences[2].entreprise, 'Databricks');
+  assert.equal(p2.cv.experiences[2].ville, 'Remote');
+
+  assert.equal(p2.cv.education.length, 1);
+  assert.equal(p2.cv.education[0].etablissement, 'Stanford University');
+  assert.equal(p2.cv.education[0].ville, 'Stanford, CA');
+  assert.equal(p2.cv.education[0].specialisation, '');
+
+  // 4. Spatial OCR reconstruction preserves column gutters while merging phrase spans
+  const ocrSpans = buildOcrPositionedItemsFromTesseract(
+    {
+      words: [
+        { text: 'LUCAS', confidence: 95, bbox: { x0: 40, y0: 40, x1: 120, y1: 68 } },
+        { text: 'BERNARD', confidence: 95, bbox: { x0: 130, y0: 40, x1: 250, y1: 68 } },
+        { text: 'FORMATION', confidence: 92, bbox: { x0: 40, y0: 180, x1: 170, y1: 202 } },
+        { text: 'EXPÉRIENCES', confidence: 92, bbox: { x0: 460, y0: 180, x1: 620, y1: 202 } },
+        { text: 'PROFESSIONNELLES', confidence: 92, bbox: { x0: 630, y0: 180, x1: 860, y1: 202 } },
+        { text: 'Master', confidence: 90, bbox: { x0: 40, y0: 220, x1: 110, y1: 240 } },
+        { text: 'Informatique', confidence: 90, bbox: { x0: 118, y0: 220, x1: 240, y1: 240 } },
+        { text: 'Architecte', confidence: 93, bbox: { x0: 460, y0: 220, x1: 570, y1: 240 } },
+        { text: 'Cloud', confidence: 93, bbox: { x0: 578, y0: 220, x1: 640, y1: 240 } },
+        { text: '—', confidence: 85, bbox: { x0: 646, y0: 220, x1: 662, y1: 240 } },
+        { text: 'OVHcloud,', confidence: 91, bbox: { x0: 668, y0: 220, x1: 775, y1: 240 } },
+        { text: 'Lyon', confidence: 93, bbox: { x0: 782, y0: 220, x1: 830, y1: 240 } },
+        { text: 'INSA', confidence: 90, bbox: { x0: 40, y0: 250, x1: 95, y1: 270 } },
+        { text: 'Lyon', confidence: 90, bbox: { x0: 103, y0: 250, x1: 150, y1: 270 } },
+        { text: '03/2021', confidence: 92, bbox: { x0: 460, y0: 250, x1: 540, y1: 270 } },
+        { text: '-', confidence: 88, bbox: { x0: 546, y0: 250, x1: 556, y1: 270 } },
+        { text: 'Présent', confidence: 92, bbox: { x0: 562, y0: 250, x1: 640, y1: 270 } },
+        { text: '2015', confidence: 90, bbox: { x0: 40, y0: 280, x1: 90, y1: 300 } },
+        { text: '-', confidence: 88, bbox: { x0: 96, y0: 280, x1: 106, y1: 300 } },
+        { text: '2018', confidence: 90, bbox: { x0: 112, y0: 280, x1: 162, y1: 300 } },
+      ],
+    },
+    1,
+    2.0
+  );
+  const ocrOrdered = reconstructReadingOrderFromItems(ocrSpans, 595.28);
+  assert.equal(ocrOrdered.detectedLayout, 'two-column');
+  const ocrParsed = parseExtractedCvText(ocrOrdered.text, {
+    detectedLayout: ocrOrdered.detectedLayout,
+    rows: ocrOrdered.rows,
+    items: ocrSpans,
+    pageWidth: 595.28,
+  });
+  assert.equal(ocrParsed.cv.education.length, 1);
+  assert.equal(ocrParsed.cv.education[0].diplome, 'Master Informatique');
+  assert.equal(ocrParsed.cv.education[0].etablissement, 'INSA Lyon');
+  assert.equal(ocrParsed.cv.experiences.length, 1);
+  assert.equal(ocrParsed.cv.experiences[0].poste, 'Architecte Cloud');
+  assert.equal(ocrParsed.cv.experiences[0].entreprise, 'OVHcloud');
+});
+

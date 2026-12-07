@@ -7635,27 +7635,50 @@ async function runPdfOcrFallback(){
   try{
     const numPages = _pdfJsDoc.numPages || 1;
     const pageTexts = [];
+    const ocrItems = [];
+    let maxPageW = 595.28;
+    const ocrScale = 2.0;
+    const pdfEngine = await getPdfCvEngine();
     for(let p=1; p<=numPages; p++){
       setPdfProgress(Math.round(((p-0.5)/numPages)*90), t('Reconnaissance optique (OCR) en cours — Page {0} / {1}…', p, numPages));
       const page = await _pdfJsDoc.getPage(p);
-      const vp = page.getViewport({ scale: 2.0 });
+      const vp = page.getViewport({ scale: ocrScale });
+      maxPageW = Math.max(maxPageW, vp.width / ocrScale);
       const canvas = document.createElement('canvas');
       canvas.width = vp.width; canvas.height = vp.height;
       const ctx = canvas.getContext('2d');
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
       const langCode = LANG==='en' ? 'eng' : 'fra+eng';
       const res = await Tesseract.recognize(canvas, langCode);
-      if(res && res.data && res.data.text) pageTexts.push(res.data.text);
+      if(res && res.data){
+        if(res.data.text) pageTexts.push(res.data.text);
+        if(typeof pdfEngine.buildOcrPositionedItemsFromTesseract === 'function'){
+          ocrItems.push(...pdfEngine.buildOcrPositionedItemsFromTesseract(res.data, p, ocrScale));
+        }
+      }
     }
     setPdfProgress(null);
     const fullText = pageTexts.join('\n\n');
-    const pdfEngine = await getPdfCvEngine();
-    const parsed = pdfEngine.parseExtractedCvText(fullText, {
-      pageCount: _pdfJsDoc.numPages || 1,
-      detectedLayout: 'single-column',
-      theme: (typeof cv !== 'undefined' && cv.meta && cv.meta.theme) ? cv.meta.theme : 'dark',
-      uiLang: LANG==='en' ? 'en' : 'fr'
-    });
+    let parsed;
+    if(ocrItems.length >= 8){
+      const ordered = pdfEngine.reconstructReadingOrderFromItems(ocrItems, maxPageW);
+      parsed = pdfEngine.parseExtractedCvText(ordered.text, {
+        pageCount: numPages,
+        detectedLayout: ordered.detectedLayout,
+        rows: ordered.rows,
+        items: ocrItems,
+        pageWidth: maxPageW,
+        theme: (typeof cv !== 'undefined' && cv.meta && cv.meta.theme) ? cv.meta.theme : 'dark',
+        uiLang: LANG==='en' ? 'en' : 'fr'
+      });
+    } else {
+      parsed = pdfEngine.parseExtractedCvText(fullText, {
+        pageCount: numPages,
+        detectedLayout: 'single-column',
+        theme: (typeof cv !== 'undefined' && cv.meta && cv.meta.theme) ? cv.meta.theme : 'dark',
+        uiLang: LANG==='en' ? 'en' : 'fr'
+      });
+    }
     if(parsed.isScanned){
       showPdfAlert('error', t('PDF scanné ou basé sur une image détecté (reconnaissance optique OCR requise)'), t("Impossible d'exécuter l'OCR dans cet environnement ou aucun texte lisible n'a été trouvé sur l'image."));
       return;
@@ -8224,12 +8247,14 @@ async function confirmPdfImport(){
   import {
     extractPdfTextNativeFromBytes,
     reconstructReadingOrderFromItems,
+    buildOcrPositionedItemsFromTesseract,
     parseExtractedCvText,
   } from '/src/utils/cvEngine.ts';
   const engine = {
     source: 'src/utils/cvEngine.ts',
     extractPdfTextNativeFromBytes,
     reconstructReadingOrderFromItems,
+    buildOcrPositionedItemsFromTesseract,
     parseExtractedCvText,
   };
   window.__PDF_CV_ENGINE__ = engine;
